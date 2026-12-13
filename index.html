@@ -1894,7 +1894,7 @@
                     <span class="font-bold text-white">${c.label}</span>
                     <span id="hf-val-${c.key}" class="font-black text-[#00e054]">${scores[c.key]} / 10</span>
                   </div>
-                  <input type="range" min="1" max="10" step="1" value="${scores[c.key]}" id="hf-range-${c.key}"
+                  <input type="range" min="1" max="10" step="0.5" value="${scores[c.key]}" id="hf-range-${c.key}"
                          class="hf-slider" />
                 </div>
               `).join("")}
