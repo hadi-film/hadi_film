@@ -1,0 +1,3679 @@
+<!DOCTYPE html>
+<html lang="tr" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Hadi Film — Film Kulübü &amp; Takip</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-main: #14181c;
+      --bg-card: #1c2228;
+      --bg-surface: #242c34;
+      --border-subtle: #2c3440;
+      --accent-green: #00e054;
+      --accent-amber: #ff8000;
+      --text-primary: #ffffff;
+      --text-secondary: #9ab;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-main);
+      color: var(--text-primary);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #14181c; }
+    ::-webkit-scrollbar-thumb { background: #2c3440; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3f4b5b; }
+
+    /* Line Clamp Utilities (Standard + Webkit) */
+    .line-clamp-1 { display: -webkit-box; -webkit-line-clamp: 1; line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+    .line-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .line-clamp-3 { display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+    /* Range Slider Styling */
+    input[type="range"].hf-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 9999px;
+      background: #2c3440;
+      outline: none;
+    }
+    input[type="range"].hf-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #00e054;
+      cursor: pointer;
+      border: 2px solid #14181c;
+      box-shadow: 0 0 0 2px rgba(0, 224, 84, 0.25);
+    }
+
+    /* Drag & Drop Visual */
+    .hf-dragging {
+      opacity: 0.45;
+      transform: scale(0.98);
+      border-color: #00e054 !important;
+    }
+    .hf-drag-over {
+      border-top: 2px solid #00e054 !important;
+    }
+
+    /* Safe Area for Bottom Nav */
+    .pb-safe-nav {
+      padding-bottom: calc(5.2rem + env(safe-area-inset-bottom, 0px));
+    }
+    .bottom-nav-safe {
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    /* Subtle Fade Animation */
+    @keyframes hfFadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .hf-fade {
+      animation: hfFadeIn 0.18s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="bg-[#14181c] text-white antialiased selection:bg-[#00e054]/30 selection:text-white">
+
+  <!-- Toast Container -->
+  <div id="hf-toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[120] w-[92%] max-w-md pointer-events-none flex flex-col gap-2"></div>
+
+  <!-- Main App Root -->
+  <div id="hf-app" class="min-h-screen flex flex-col"></div>
+
+  <!-- Multi-Layer Modal Root -->
+  <div id="hf-modal-root"></div>
+
+  <!-- Custom Confirm Modal Root -->
+  <div id="hf-confirm-root"></div>
+
+  <script type="module">
+    // @ts-nocheck
+    /* =========================================================================
+       1. FIREBASE v10+ MODÜLER CDN IMPORTLARI & YAPILANDIRMA
+    ========================================================================= */
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
+    import {
+      getAuth,
+      onAuthStateChanged,
+      signInWithEmailAndPassword,
+      createUserWithEmailAndPassword,
+      signInWithPopup,
+      GoogleAuthProvider,
+      sendPasswordResetEmail,
+      updateProfile,
+      signOut
+    } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      getDoc,
+      getDocs,
+      setDoc,
+      addDoc,
+      updateDoc,
+      deleteDoc,
+      collection,
+      query,
+      where,
+      onSnapshot,
+      runTransaction,
+      arrayUnion,
+      arrayRemove
+    } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyAzH5h7a0sW7t4-TEBWm1ZVr1TMHuSj9LQ",
+      authDomain: "filmfalan-7cfa3.firebaseapp.com",
+      databaseURL: "https://filmfalan-7cfa3-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "filmfalan-7cfa3",
+      storageBucket: "filmfalan-7cfa3.firebasestorage.app",
+      messagingSenderId: "536557103213",
+      appId: "1:536557103213:web:4b3e77885e1b39eea93764",
+      measurementId: "G-EK1NMHGX2Y"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    const googleProvider = new GoogleAuthProvider();
+    googleProvider.setCustomParameters({ prompt: "select_account" });
+
+    /* =========================================================================
+       2. SABİTLER & TMDB API YAPILANDIRMASI
+    ========================================================================= */
+    const TMDB_API_KEY = "e47ccf2b4bd612162600d629a36c9c47";
+    const TMDB_BASE = "https://api.themoviedb.org/3";
+    const TMDB_IMG_W342 = "https://image.tmdb.org/t/p/w342";
+    const TMDB_IMG_W780 = "https://image.tmdb.org/t/p/w780";
+
+    const RATING_CATEGORIES = [
+      { key: "senaryo", label: "Senaryo & Kurgu", short: "Senaryo" },
+      { key: "oyunculuk", label: "Oyunculuklar", short: "Oyunculuk" },
+      { key: "muzik", label: "Müzikler", short: "Müzik" },
+      { key: "gorsel", label: "Görseller & Efektler", short: "Görsel" },
+      { key: "etki", label: "Bu Film Beni Etkiledi", short: "Etki" }
+    ];
+
+    /* =========================================================================
+       3. UYGULAMA DURUMU (STRICT SESSION ISOLATION)
+    ========================================================================= */
+    let sessionToken = 0;
+    let activeUnsubs = [];
+    let friendLibraryUnsubs = {};
+    let tmdbSearchAbort = null;
+    let modalSearchAbort = null;
+    let dragSourceIndex = null;
+    let lastRenderedModalKey = null;
+
+    const state = {
+      currentUid: null,
+      authUser: null,
+      users: {},           // { [uid]: UserDoc }
+      myLibrary: {},       // { [movieId]: LibraryDoc }
+      friendLibraries: {}, // { [friendUid]: { [movieId]: LibraryDoc } }
+      friendships: {},     // { [pairId]: FriendshipDoc }
+      clubs: {},           // { [clubId]: ClubDoc }
+      movieCache: {},      // { [movieId]: MovieSummary/Detail }
+      tmdbSearchResults: [],
+      tmdbSearching: false
+    };
+
+    const ui = {
+      mode: "loading", // 'loading' | 'auth' | 'firebase'
+      authTab: "login", // 'login' | 'register'
+      authLoading: false,
+      authError: "",
+      authInfo: "",
+      showPass: false,
+      activeTab: "library",     // 'library' | 'clubs' | 'search' | 'profile'
+      librarySubTab: "watched", // 'watched' | 'watchlist'
+      activeClubId: null,
+      clubSubTab: "watchlist",  // 'watchlist' | 'watched'
+      searchSubTab: "movies",   // 'movies' | 'users' | 'clubs'
+      searchQuery: "",
+      watchedView: localStorage.getItem("hadifilm_watched_view") === "grid" ? "grid" : "list",
+      modalStack: [],           // Multi-layer modals
+      confirmModal: null        // Custom in-app confirm dialog
+    };
+
+    /* =========================================================================
+       4. YARDIMCI FONKSİYONLAR
+    ========================================================================= */
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return "";
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function normalizeTr(str) {
+      return String(str || "")
+        .toLocaleLowerCase("tr-TR")
+        .replace(/ğ/g, "g")
+        .replace(/ü/g, "u")
+        .replace(/ş/g, "s")
+        .replace(/ı/g, "i")
+        .replace(/ö/g, "o")
+        .replace(/ç/g, "c")
+        .trim();
+    }
+
+    function makePairId(uidA, uidB) {
+      return [uidA, uidB].sort().join("_");
+    }
+
+    function calcScoresAvg(scores) {
+      if (!scores) return 0;
+      const vals = RATING_CATEGORIES.map(c => Number(scores[c.key]) || 0).filter(v => v > 0);
+      if (!vals.length) return 0;
+      return Number((vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(1));
+    }
+
+    function getUserDisplayName(u) {
+      if (!u) return "Üye";
+      return u.name || u.nickname || u.username || u.handle || "Üye";
+    }
+
+    function getUserHandle(u) {
+      if (!u) return "uye";
+      return u.username || u.handle || "uye";
+    }
+
+    function getUserAvatar(u) {
+      if (u && u.avatar) return u.avatar;
+      const seed = encodeURIComponent(getUserHandle(u) || getUserDisplayName(u) || "HadiFilm");
+      return `https://api.dicebear.com/9.x/avataaars/svg?seed=${seed}&backgroundColor=242c34`;
+    }
+
+    function getClubAvatar(club) {
+      if (club && club.avatar) return club.avatar;
+      const seed = encodeURIComponent((club && club.name) || "Club");
+      return `https://api.dicebear.com/9.x/shapes/svg?seed=${seed}&backgroundColor=1c2228`;
+    }
+
+    function getPosterUrl(movie) {
+      if (!movie) return "https://placehold.co/300x450/1c2228/9ab?text=Afis+Yok";
+      if (movie.poster_path) {
+        return movie.poster_path.startsWith("http") ? movie.poster_path : `${TMDB_IMG_W342}${movie.poster_path}`;
+      }
+      if (movie.poster) {
+        return movie.poster.startsWith("http") ? movie.poster : `${TMDB_IMG_W342}${movie.poster}`;
+      }
+      return `https://placehold.co/300x450/1c2228/9ab?text=${encodeURIComponent((movie.title || "Film").slice(0, 18))}`;
+    }
+
+    function getBackdropUrl(movie) {
+      if (!movie) return "";
+      if (movie.backdrop_path) {
+        return movie.backdrop_path.startsWith("http") ? movie.backdrop_path : `${TMDB_IMG_W780}${movie.backdrop_path}`;
+      }
+      return "";
+    }
+
+    function renderPoster(movie, sizeClass = "w-16 h-24", extraClass = "rounded-xl") {
+      const url = getPosterUrl(movie);
+      const fallback = `https://placehold.co/300x450/1c2228/9ab?text=${encodeURIComponent((movie?.title || "Film").slice(0, 14))}`;
+      return `<img src="${escapeHtml(url)}" alt="${escapeHtml(movie?.title || "Film")}" loading="lazy"
+                   onerror="this.onerror=null;this.src='${escapeHtml(fallback)}';"
+                   class="${sizeClass} ${extraClass} object-cover bg-[#242c34] shrink-0" />`;
+    }
+
+    function showToast(message, type = "info") {
+      const container = document.getElementById("hf-toast-container");
+      if (!container) return;
+      const colors = {
+        success: "bg-[#1c2228] border-[#00e054]/60 text-white",
+        error: "bg-[#1c2228] border-rose-500/70 text-rose-200",
+        warning: "bg-[#1c2228] border-amber-500/70 text-amber-200",
+        info: "bg-[#1c2228] border-[#2c3440] text-white"
+      };
+      const dot = {
+        success: "bg-[#00e054]",
+        error: "bg-rose-500",
+        warning: "bg-amber-400",
+        info: "bg-sky-400"
+      };
+      const el = document.createElement("div");
+      el.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-2xl border shadow-xl text-xs font-semibold hf-fade ${colors[type] || colors.info}`;
+      el.innerHTML = `<span class="w-2 h-2 rounded-full shrink-0 ${dot[type] || dot.info}"></span><span class="leading-snug">${escapeHtml(message)}</span>`;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = "0";
+        el.style.transition = "opacity 0.25s ease";
+        setTimeout(() => el.remove(), 260);
+      }, 3200);
+    }
+
+    function handleFirestoreError(err, actionName = "İşlem") {
+      console.error(`[Hadi Film] ${actionName} hatası:`, err);
+      const code = err?.code || "";
+      if (code === "permission-denied") {
+        showToast("Firestore yetki hatası (permission-denied). Güvenlik kurallarını kontrol edin.", "warning");
+      } else if (err?.message && err.message.startsWith("HF_")) {
+        showToast(err.message.replace("HF_", ""), "warning");
+      } else {
+        showToast(`${actionName} sırasında bir hata oluştu.`, "error");
+      }
+    }
+
+    function debounce(fn, delay = 400) {
+      let timer = null;
+      return (...args) => {
+        clearTimeout(timer);
+        timer = setTimeout(() => fn(...args), delay);
+      };
+    }
+
+    function compressImageFile(file, maxDim = 320, quality = 0.78) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("Dosya okunamadı"));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error("Görsel yüklenemedi"));
+          img.onload = () => {
+            const canvas = document.createElement("canvas");
+            let w = img.width;
+            let h = img.height;
+            if (w > h && w > maxDim) { h = Math.round((h * maxDim) / w); w = maxDim; }
+            else if (h >= w && h > maxDim) { w = Math.round((w * maxDim) / h); h = maxDim; }
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL("image/jpeg", quality));
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function setWatchedView(mode) {
+      ui.watchedView = mode === "grid" ? "grid" : "list";
+      try { localStorage.setItem("hadifilm_watched_view", ui.watchedView); } catch (_) {}
+      render();
+    }
+
+    function toggleProfileWatchedView(uid, mode) {
+      ui.watchedView = mode === "grid" ? "grid" : "list";
+      try { localStorage.setItem("hadifilm_watched_view", ui.watchedView); } catch (_) {}
+      const top = ui.modalStack[ui.modalStack.length - 1];
+      if (top && top.type === "userProfile") {
+        renderModalRoot();
+      }
+    }
+
+    function renderViewToggle(onListClick, onGridClick) {
+      const isList = ui.watchedView === "list";
+      return `
+        <div class="inline-flex items-center bg-[#1c2228] p-0.5 rounded-xl border border-[#2c3440]">
+          <button type="button" onclick="${onListClick}" title="Liste Görünümü"
+                  class="p-1.5 rounded-lg transition ${isList ? "bg-[#00e054] text-[#14181c]" : "text-[#9ab] hover:text-white"}">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+          </button>
+          <button type="button" onclick="${onGridClick}" title="Izgara Görünümü"
+                  class="p-1.5 rounded-lg transition ${!isList ? "bg-[#00e054] text-[#14181c]" : "text-[#9ab] hover:text-white"}">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4h6v6H4V4zm10 0h6v6h-6V4zM4 14h6v6H4v-6zm10 0h6v6h-6v-6z" />
+            </svg>
+          </button>
+        </div>
+      `;
+    }
+
+    /* =========================================================================
+       5. KURUCU YETKİSİ & OTOMATİK LİSTE YÜKSELTME YARDIMCILARI
+    ========================================================================= */
+    function getClubFounderUid(club) {
+      if (!club) return null;
+      return club.ownerUid || club.ownerId || club.createdBy || (Array.isArray(club.members) && club.members[0]) || null;
+    }
+
+    function isClubFounder(club, uid) {
+      return Boolean(uid && club && getClubFounderUid(club) === uid);
+    }
+
+    function getClubInvitedList(club) {
+      if (!club) return [];
+      const arr = Array.isArray(club.invited) ? club.invited : (Array.isArray(club.pendingInvites) ? club.pendingInvites : []);
+      return [...new Set(arr)];
+    }
+
+    function promoteCompletedWatchlistMovies(club) {
+      const members = Array.isArray(club.members) ? club.members : [];
+      const watchlist = Array.isArray(club.watchlist) ? [...club.watchlist] : [];
+      const watched = Array.isArray(club.watched) ? [...club.watched] : [];
+
+      if (members.length === 0) {
+        return { watchlist, watched, promotedCount: 0 };
+      }
+
+      const remainingWatchlist = [];
+      const newlyPromoted = [];
+
+      for (const item of watchlist) {
+        const ratings = item.ratings || {};
+        const allRated = members.every(mUid => Boolean(ratings[mUid]));
+        if (allRated) {
+          newlyPromoted.push({
+            ...item,
+            completedAt: item.completedAt || Date.now()
+          });
+        } else {
+          remainingWatchlist.push(item);
+        }
+      }
+
+      return {
+        watchlist: remainingWatchlist,
+        watched: [...newlyPromoted, ...watched],
+        promotedCount: newlyPromoted.length
+      };
+    }
+
+    /* =========================================================================
+       6. CUSTOM IN-APP CONFIRMATION MODAL (NEVER USES window.confirm/alert)
+    ========================================================================= */
+    function openConfirmModal({ title, message, confirmText = "Onayla", cancelText = "Vazgeç", danger = true, onConfirm }) {
+      ui.confirmModal = { title, message, confirmText, cancelText, danger, onConfirm };
+      renderConfirmModal();
+    }
+
+    function closeConfirmModal() {
+      ui.confirmModal = null;
+      renderConfirmModal();
+    }
+
+    async function executeConfirmModal() {
+      const cfg = ui.confirmModal;
+      if (!cfg) return;
+      closeConfirmModal();
+      if (typeof cfg.onConfirm === "function") {
+        await cfg.onConfirm();
+      }
+    }
+
+    function renderConfirmModal() {
+      const root = document.getElementById("hf-confirm-root");
+      if (!root) return;
+      const cfg = ui.confirmModal;
+      if (!cfg) {
+        root.innerHTML = "";
+        return;
+      }
+      root.innerHTML = `
+        <div class="fixed inset-0 z-[110] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4" onclick="closeConfirmModal()">
+          <div class="w-full max-w-sm bg-[#1c2228] border border-[#2c3440] rounded-2xl p-5 shadow-2xl space-y-4 hf-fade" onclick="event.stopPropagation()">
+            <div class="space-y-1.5">
+              <h3 class="text-base font-extrabold text-white">${escapeHtml(cfg.title)}</h3>
+              <p class="text-xs text-[#9ab] leading-relaxed">${cfg.message}</p>
+            </div>
+            <div class="flex gap-2.5 pt-1">
+              <button type="button" onclick="closeConfirmModal()"
+                      class="flex-1 py-2.5 rounded-xl bg-[#242c34] hover:bg-[#2c3440] text-white text-xs font-bold transition">
+                ${escapeHtml(cfg.cancelText)}
+              </button>
+              <button type="button" onclick="executeConfirmModal()"
+                      class="flex-1 py-2.5 rounded-xl ${cfg.danger ? "bg-rose-500 hover:bg-rose-600 text-white" : "bg-[#00e054] hover:bg-[#00c84b] text-[#14181c]"} text-xs font-extrabold transition">
+                ${escapeHtml(cfg.confirmText)}
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    /* =========================================================================
+       7. TMDB API İŞLEMLERİ (DEBOUNCE + ABORTCONTROLLER)
+    ========================================================================= */
+    function normalizeTmdbMovie(raw) {
+      if (!raw) return null;
+      const id = Number(raw.id);
+      const year = raw.release_date ? String(raw.release_date).slice(0, 4) : (raw.year || "");
+      const movie = {
+        id,
+        title: raw.title || raw.original_title || "İsimsiz Film",
+        original_title: raw.original_title || "",
+        year,
+        poster_path: raw.poster_path || raw.poster || "",
+        backdrop_path: raw.backdrop_path || "",
+        overview: raw.overview || "",
+        vote_average: typeof raw.vote_average === "number" ? Number(raw.vote_average.toFixed(1)) : (raw.vote_average || 0),
+        runtime: raw.runtime || 0,
+        genres: Array.isArray(raw.genres) ? raw.genres.map(g => (typeof g === "string" ? g : g.name)).filter(Boolean) : [],
+        director: raw.director || ""
+      };
+      state.movieCache[id] = { ...(state.movieCache[id] || {}), ...movie };
+      return state.movieCache[id];
+    }
+
+    async function searchTmdbMovies(queryStr, abortControllerRef = "main") {
+      const q = String(queryStr || "").trim();
+      if (!q) return [];
+      if (abortControllerRef === "main") {
+        if (tmdbSearchAbort) tmdbSearchAbort.abort();
+        tmdbSearchAbort = new AbortController();
+      } else {
+        if (modalSearchAbort) modalSearchAbort.abort();
+        modalSearchAbort = new AbortController();
+      }
+      const signal = abortControllerRef === "main" ? tmdbSearchAbort.signal : modalSearchAbort.signal;
+
+      const url = `${TMDB_BASE}/search/movie?api_key=${TMDB_API_KEY}&language=tr-TR&query=${encodeURIComponent(q)}&include_adult=false`;
+      const res = await fetch(url, { signal });
+      if (!res.ok) throw new Error("TMDB arama hatası");
+      const data = await res.json();
+      return (data.results || []).slice(0, 16).map(normalizeTmdbMovie).filter(Boolean);
+    }
+
+    async function fetchTmdbMovieDetails(movieId) {
+      const id = Number(movieId);
+      const cached = state.movieCache[id];
+      if (cached && cached._detailed) return cached;
+
+      try {
+        const resTr = await fetch(`${TMDB_BASE}/movie/${id}?api_key=${TMDB_API_KEY}&language=tr-TR&append_to_response=credits`);
+        if (!resTr.ok) throw new Error("TMDB detay alınamadı");
+        const dataTr = await resTr.json();
+
+        let overview = dataTr.overview || "";
+        if (!overview) {
+          try {
+            const resEn = await fetch(`${TMDB_BASE}/movie/${id}?api_key=${TMDB_API_KEY}&language=en-US`);
+            if (resEn.ok) {
+              const dataEn = await resEn.json();
+              overview = dataEn.overview || "";
+            }
+          } catch (_) {}
+        }
+
+        const crew = dataTr.credits?.crew || [];
+        const directorObj = crew.find(c => c.job === "Director");
+        const movie = normalizeTmdbMovie({
+          ...dataTr,
+          overview,
+          director: directorObj ? directorObj.name : ""
+        });
+        movie._detailed = true;
+        state.movieCache[id] = movie;
+        return movie;
+      } catch (err) {
+        console.warn("TMDB detay yüklenemedi:", err);
+        return cached || { id, title: "Film", year: "", overview: "" };
+      }
+    }
+
+    const triggerMainTmdbSearch = debounce(async (q) => {
+      const trimmed = String(q || "").trim();
+      if (!trimmed) {
+        state.tmdbSearchResults = [];
+        state.tmdbSearching = false;
+        renderSearchResultsArea();
+        return;
+      }
+      state.tmdbSearching = true;
+      renderSearchResultsArea();
+      try {
+        const results = await searchTmdbMovies(trimmed, "main");
+        state.tmdbSearchResults = results;
+      } catch (err) {
+        if (err.name !== "AbortError") {
+          console.error(err);
+        }
+      } finally {
+        state.tmdbSearching = false;
+        renderSearchResultsArea();
+      }
+    }, 400);
+
+    /* =========================================================================
+       8. FIREBASE AUTH & OTURUM İZOLASYONU
+    ========================================================================= */
+    function cleanupSessionListeners() {
+      activeUnsubs.forEach(u => { try { u(); } catch (_) {} });
+      activeUnsubs = [];
+      Object.values(friendLibraryUnsubs).forEach(u => { try { u(); } catch (_) {} });
+      friendLibraryUnsubs = {};
+    }
+
+    function resetInMemoryState() {
+      state.currentUid = null;
+      state.authUser = null;
+      state.users = {};
+      state.myLibrary = {};
+      state.friendLibraries = {};
+      state.friendships = {};
+      state.clubs = {};
+      state.tmdbSearchResults = [];
+      state.tmdbSearching = false;
+      ui.activeClubId = null;
+      ui.modalStack = [];
+      ui.confirmModal = null;
+      lastRenderedModalKey = null;
+    }
+
+    async function ensureUserProfileDoc(fbUser, customName = "", customUsername = "") {
+      const ref = doc(db, "users", fbUser.uid);
+      const snap = await getDoc(ref);
+      if (snap.exists()) {
+        return snap.data();
+      }
+      const fallbackName = customName.trim() || fbUser.displayName || (fbUser.email ? fbUser.email.split("@")[0] : "Sinema Sever");
+      const baseHandle = (customUsername.trim() || fallbackName)
+        .toLowerCase()
+        .replace(/[^a-z0-9_]/g, "")
+        .slice(0, 18) || "uye";
+
+      const newProfile = {
+        uid: fbUser.uid,
+        name: fallbackName,
+        username: baseHandle,
+        avatar: fbUser.photoURL || "",
+        bio: "Hadi Film üyesi.",
+        favorites: [],
+        createdAt: Date.now(),
+        updatedAt: Date.now()
+      };
+      await setDoc(ref, newProfile);
+      return newProfile;
+    }
+
+    function syncFriendLibraryListeners(myToken) {
+      if (myToken !== sessionToken || !state.currentUid) return;
+      const acceptedFriendUids = getAcceptedFriendUids();
+      const desiredSet = new Set(acceptedFriendUids);
+
+      Object.keys(friendLibraryUnsubs).forEach(fUid => {
+        if (!desiredSet.has(fUid)) {
+          try { friendLibraryUnsubs[fUid](); } catch (_) {}
+          delete friendLibraryUnsubs[fUid];
+          delete state.friendLibraries[fUid];
+        }
+      });
+
+      acceptedFriendUids.forEach(fUid => {
+        if (friendLibraryUnsubs[fUid]) return;
+        const colRef = collection(db, "users", fUid, "library");
+        friendLibraryUnsubs[fUid] = onSnapshot(colRef, (snap) => {
+          if (myToken !== sessionToken) return;
+          const map = {};
+          snap.forEach(d => {
+            const data = d.data();
+            map[String(d.id)] = data;
+            if (data.movie) state.movieCache[Number(data.movieId)] = { ...(state.movieCache[Number(data.movieId)] || {}), ...data.movie };
+          });
+          state.friendLibraries[fUid] = map;
+          render();
+        }, (err) => {
+          console.warn("Arkadaş kütüphanesi dinleme hatası:", fUid, err.code);
+        });
+      });
+    }
+
+    function startRealtimeListeners(uid, myToken) {
+      const unsubUsers = onSnapshot(collection(db, "users"), (snap) => {
+        if (myToken !== sessionToken) return;
+        const map = {};
+        snap.forEach(d => { map[d.id] = { uid: d.id, ...d.data() }; });
+        state.users = map;
+        render();
+      }, (err) => handleFirestoreError(err, "Kullanıcılar"));
+      activeUnsubs.push(unsubUsers);
+
+      const unsubLib = onSnapshot(collection(db, "users", uid, "library"), (snap) => {
+        if (myToken !== sessionToken) return;
+        const map = {};
+        snap.forEach(d => {
+          const data = d.data();
+          map[String(d.id)] = data;
+          if (data.movie) state.movieCache[Number(data.movieId)] = { ...(state.movieCache[Number(data.movieId)] || {}), ...data.movie };
+        });
+        state.myLibrary = map;
+        render();
+      }, (err) => handleFirestoreError(err, "Kütüphane"));
+      activeUnsubs.push(unsubLib);
+
+      const qFriends = query(collection(db, "friendships"), where("users", "array-contains", uid));
+      const unsubFriends = onSnapshot(qFriends, (snap) => {
+        if (myToken !== sessionToken) return;
+        const map = {};
+        snap.forEach(d => { map[d.id] = { id: d.id, ...d.data() }; });
+        state.friendships = map;
+        syncFriendLibraryListeners(myToken);
+        render();
+      }, (err) => handleFirestoreError(err, "Arkadaşlıklar"));
+      activeUnsubs.push(unsubFriends);
+
+      const unsubClubs = onSnapshot(collection(db, "clubs"), (snap) => {
+        if (myToken !== sessionToken) return;
+        const map = {};
+        snap.forEach(d => {
+          const c = { id: d.id, ...d.data() };
+          map[d.id] = c;
+          (c.watchlist || []).forEach(it => { if (it.movie) state.movieCache[Number(it.movieId)] = { ...(state.movieCache[Number(it.movieId)] || {}), ...it.movie }; });
+          (c.watched || []).forEach(it => { if (it.movie) state.movieCache[Number(it.movieId)] = { ...(state.movieCache[Number(it.movieId)] || {}), ...it.movie }; });
+        });
+        state.clubs = map;
+        if (ui.activeClubId && !map[ui.activeClubId]) {
+          ui.activeClubId = null;
+        }
+        render();
+      }, (err) => handleFirestoreError(err, "Kulüpler"));
+      activeUnsubs.push(unsubClubs);
+    }
+
+    onAuthStateChanged(auth, async (fbUser) => {
+      sessionToken += 1;
+      const myToken = sessionToken;
+      cleanupSessionListeners();
+      resetInMemoryState();
+
+      if (!fbUser) {
+        ui.mode = "auth";
+        ui.authLoading = false;
+        render();
+        return;
+      }
+
+      try {
+        ui.mode = "loading";
+        render();
+        await ensureUserProfileDoc(fbUser);
+        if (myToken !== sessionToken) return;
+
+        state.currentUid = fbUser.uid;
+        state.authUser = fbUser;
+        ui.mode = "firebase";
+        ui.authError = "";
+        ui.authInfo = "";
+        startRealtimeListeners(fbUser.uid, myToken);
+        render();
+      } catch (err) {
+        console.error("Oturum başlatma hatası:", err);
+        ui.mode = "auth";
+        ui.authError = "Profil yüklenirken bir hata oluştu. Lütfen tekrar dene.";
+        render();
+      }
+    });
+
+    function mapAuthError(code) {
+      const map = {
+        "auth/invalid-email": "Geçersiz e-posta adresi.",
+        "auth/user-not-found": "Bu e-posta ile kayıtlı hesap bulunamadı.",
+        "auth/wrong-password": "Şifre hatalı.",
+        "auth/invalid-credential": "E-posta veya şifre hatalı.",
+        "auth/email-already-in-use": "Bu e-posta adresi zaten kullanılıyor.",
+        "auth/weak-password": "Şifre en az 6 karakter olmalıdır.",
+        "auth/popup-closed-by-user": "Google giriş penceresi kapatıldı.",
+        "auth/unauthorized-domain": "Bu alan adı Firebase Authentication ayarlarında yetkilendirilmemiş.",
+        "auth/too-many-requests": "Çok fazla deneme yapıldı. Lütfen biraz bekleyin."
+      };
+      return map[code] || "Kimlik doğrulama sırasında bir hata oluştu.";
+    }
+
+    async function handleEmailAuthSubmit(e) {
+      e.preventDefault();
+      const email = document.getElementById("hf-auth-email")?.value?.trim() || "";
+      const pass = document.getElementById("hf-auth-pass")?.value || "";
+      const name = document.getElementById("hf-auth-name")?.value?.trim() || "";
+      const username = document.getElementById("hf-auth-username")?.value?.trim() || "";
+
+      if (!email || !pass) {
+        ui.authError = "Lütfen e-posta ve şifre alanlarını doldurun.";
+        render();
+        return;
+      }
+
+      ui.authLoading = true;
+      ui.authError = "";
+      ui.authInfo = "";
+      render();
+
+      try {
+        if (ui.authTab === "register") {
+          if (!name) {
+            ui.authError = "Lütfen adınızı / takma adınızı girin.";
+            ui.authLoading = false;
+            render();
+            return;
+          }
+          const cred = await createUserWithEmailAndPassword(auth, email, pass);
+          await updateProfile(cred.user, { displayName: name });
+          await ensureUserProfileDoc(cred.user, name, username || name);
+          showToast("Hoş geldin! Hesabın oluşturuldu.", "success");
+        } else {
+          await signInWithEmailAndPassword(auth, email, pass);
+          showToast("Giriş başarılı!", "success");
+        }
+      } catch (err) {
+        ui.authError = mapAuthError(err.code);
+      } finally {
+        ui.authLoading = false;
+        render();
+      }
+    }
+
+    async function handleGoogleSignIn() {
+      ui.authLoading = true;
+      ui.authError = "";
+      ui.authInfo = "";
+      render();
+      try {
+        await signInWithPopup(auth, googleProvider);
+        showToast("Google ile giriş yapıldı!", "success");
+      } catch (err) {
+        ui.authError = mapAuthError(err.code);
+      } finally {
+        ui.authLoading = false;
+        render();
+      }
+    }
+
+    async function handlePasswordReset() {
+      const email = document.getElementById("hf-auth-email")?.value?.trim() || "";
+      if (!email) {
+        ui.authError = "Şifre sıfırlama bağlantısı için önce e-posta adresini yaz.";
+        render();
+        return;
+      }
+      try {
+        await sendPasswordResetEmail(auth, email);
+        ui.authError = "";
+        ui.authInfo = "Şifre sıfırlama bağlantısı e-posta adresine gönderildi.";
+        render();
+      } catch (err) {
+        ui.authError = mapAuthError(err.code);
+        render();
+      }
+    }
+
+    async function logoutUser() {
+      try {
+        await signOut(auth);
+        showToast("Çıkış yapıldı.", "info");
+      } catch (err) {
+        showToast("Çıkış yapılırken hata oluştu.", "error");
+      }
+    }
+
+    /* =========================================================================
+       9. VERİ SORGULAMA YARDIMCILARI (ARKADAŞLAR, BİLDİRİMLER, PUANLAR)
+    ========================================================================= */
+    function getMe() {
+      return state.users[state.currentUid] || {
+        uid: state.currentUid,
+        name: state.authUser?.displayName || "Üye",
+        username: "uye",
+        avatar: state.authUser?.photoURL || "",
+        bio: "",
+        favorites: []
+      };
+    }
+
+    function getAcceptedFriendUids() {
+      const uid = state.currentUid;
+      if (!uid) return [];
+      const res = [];
+      Object.values(state.friendships).forEach(f => {
+        if (f.status === "accepted" && Array.isArray(f.users)) {
+          const other = f.users.find(u => u !== uid);
+          if (other) res.push(other);
+        }
+      });
+      return res;
+    }
+
+    function getFriendshipStatus(otherUid) {
+      if (!state.currentUid || !otherUid || otherUid === state.currentUid) return { status: "self" };
+      const pairId = makePairId(state.currentUid, otherUid);
+      const docData = state.friendships[pairId];
+      if (!docData) return { status: "none", pairId };
+      if (docData.status === "accepted") return { status: "accepted", pairId, doc: docData };
+      if (docData.requesterUid === state.currentUid) return { status: "outgoing", pairId, doc: docData };
+      return { status: "incoming", pairId, doc: docData };
+    }
+
+    function getIncomingFriendRequests() {
+      const uid = state.currentUid;
+      if (!uid) return [];
+      return Object.values(state.friendships).filter(f => f.status === "pending" && f.receiverUid === uid);
+    }
+
+    function getIncomingClubInvites() {
+      const uid = state.currentUid;
+      if (!uid) return [];
+      return Object.values(state.clubs).filter(c => getClubInvitedList(c).includes(uid) && !(c.members || []).includes(uid));
+    }
+
+    function getTotalNotificationCount() {
+      return getIncomingFriendRequests().length + getIncomingClubInvites().length;
+    }
+
+    function getMyClubs() {
+      const uid = state.currentUid;
+      if (!uid) return [];
+      return Object.values(state.clubs)
+        .filter(c => Array.isArray(c.members) && c.members.includes(uid))
+        .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+    }
+
+    function getFriendsRatingsForMovie(movieId) {
+      const key = String(movieId);
+      const items = [];
+      Object.entries(state.friendLibraries).forEach(([fUid, lib]) => {
+        const entry = lib[key];
+        if (entry && entry.status === "watched" && entry.scores) {
+          const avg = entry.average || calcScoresAvg(entry.scores);
+          const user = state.users[fUid];
+          if (user && avg > 0) {
+            items.push({ user, avg, scores: entry.scores, comment: entry.comment || "" });
+          }
+        }
+      });
+      if (!items.length) return null;
+
+      const catAvgs = {};
+      RATING_CATEGORIES.forEach(c => {
+        const vals = items.map(x => Number(x.scores[c.key]) || 0).filter(v => v > 0);
+        catAvgs[c.key] = vals.length ? Number((vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(1)) : 0;
+      });
+      const overall = Number((items.reduce((a, b) => a + b.avg, 0) / items.length).toFixed(1));
+      return { items, catAvgs, overall };
+    }
+
+    function calcClubItemStats(item) {
+      const ratingsObj = item?.ratings || {};
+      const entries = Object.entries(ratingsObj);
+      if (!entries.length) return null;
+      const catAvgs = {};
+      RATING_CATEGORIES.forEach(c => {
+        const vals = entries.map(([, r]) => Number(r.scores?.[c.key]) || 0).filter(v => v > 0);
+        catAvgs[c.key] = vals.length ? Number((vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(1)) : 0;
+      });
+      const avgs = entries.map(([, r]) => r.average || calcScoresAvg(r.scores)).filter(v => v > 0);
+      const overall = avgs.length ? Number((avgs.reduce((a, b) => a + b, 0) / avgs.length).toFixed(1)) : 0;
+      return { count: entries.length, overall, catAvgs, entries };
+    }
+
+    /* =========================================================================
+       10. KÜTÜPHANE, ARKADAŞLIK & PROFİL FIRESTORE İŞLEMLERİ
+    ========================================================================= */
+    async function addMovieToPersonalLibrary(movie, status = "watchlist") {
+      if (!state.currentUid || !movie) return;
+      const key = String(movie.id);
+      const existing = state.myLibrary[key];
+      if (existing) {
+        showToast(
+          existing.status === "watched"
+            ? "Bu film zaten İzlenenler listende."
+            : "Bu film zaten İzlenecekler listende.",
+          "warning"
+        );
+        return;
+      }
+
+      const cleanMovie = {
+        id: Number(movie.id),
+        title: movie.title || "Film",
+        year: movie.year || "",
+        poster_path: movie.poster_path || "",
+        backdrop_path: movie.backdrop_path || "",
+        overview: movie.overview || "",
+        vote_average: movie.vote_average || 0
+      };
+
+      try {
+        await setDoc(doc(db, "users", state.currentUid, "library", key), {
+          movieId: Number(movie.id),
+          status,
+          movie: cleanMovie,
+          scores: null,
+          average: 0,
+          comment: "",
+          userId: state.currentUid,
+          addedAt: Date.now(),
+          updatedAt: Date.now()
+        });
+        showToast(status === "watched" ? "İzlenenler listene eklendi." : "İzlenecekler listene eklendi.", "success");
+      } catch (err) {
+        handleFirestoreError(err, "Kütüphaneye film ekleme");
+      }
+    }
+
+    async function removeMovieFromPersonalLibrary(movieId) {
+      if (!state.currentUid) return;
+      try {
+        await deleteDoc(doc(db, "users", state.currentUid, "library", String(movieId)));
+        showToast("Film kütüphanenden kaldırıldı.", "info");
+      } catch (err) {
+        handleFirestoreError(err, "Film kaldırma");
+      }
+    }
+
+    function confirmRemoveMovieFromPersonalLibrary(movieId) {
+      const entry = state.myLibrary[String(movieId)];
+      const movieTitle = entry?.movie?.title || state.movieCache[Number(movieId)]?.title || "Bu film";
+      const extraMsg = entry?.status === "watched"
+        ? " Bu filme verdiğin puan ve yorum da silinecektir."
+        : "";
+      openConfirmModal({
+        title: "Filmi Listeden Kaldır",
+        message: `<strong>${escapeHtml(movieTitle)}</strong> filmini kendi listenden kaldırmak istediğine emin misin?${extraMsg}`,
+        confirmText: "Listeden Çıkar",
+        danger: true,
+        onConfirm: async () => {
+          await removeMovieFromPersonalLibrary(movieId);
+        }
+      });
+    }
+
+    async function savePersonalRating(movie, scores, comment) {
+      if (!state.currentUid || !movie) return;
+      const key = String(movie.id);
+      const average = calcScoresAvg(scores);
+      const cleanMovie = {
+        id: Number(movie.id),
+        title: movie.title || "Film",
+        year: movie.year || "",
+        poster_path: movie.poster_path || "",
+        backdrop_path: movie.backdrop_path || "",
+        overview: movie.overview || "",
+        vote_average: movie.vote_average || 0
+      };
+      try {
+        await setDoc(doc(db, "users", state.currentUid, "library", key), {
+          movieId: Number(movie.id),
+          status: "watched",
+          movie: cleanMovie,
+          scores,
+          average,
+          comment: String(comment || "").trim(),
+          userId: state.currentUid,
+          addedAt: state.myLibrary[key]?.addedAt || Date.now(),
+          updatedAt: Date.now()
+        });
+        showToast(`Puanın kaydedildi (★ ${average})`, "success");
+      } catch (err) {
+        handleFirestoreError(err, "Puan kaydetme");
+      }
+    }
+
+    async function sendFriendRequest(targetUid) {
+      if (!state.currentUid || !targetUid || targetUid === state.currentUid) return;
+      const pairId = makePairId(state.currentUid, targetUid);
+      try {
+        await setDoc(doc(db, "friendships", pairId), {
+          users: [state.currentUid, targetUid].sort(),
+          requesterUid: state.currentUid,
+          receiverUid: targetUid,
+          status: "pending",
+          createdAt: Date.now(),
+          updatedAt: Date.now()
+        });
+        showToast("Arkadaşlık isteği gönderildi!", "success");
+      } catch (err) {
+        handleFirestoreError(err, "Arkadaşlık isteği");
+      }
+    }
+
+    async function respondFriendRequest(pairId, accept) {
+      try {
+        const ref = doc(db, "friendships", pairId);
+        if (accept) {
+          await updateDoc(ref, { status: "accepted", updatedAt: Date.now() });
+          showToast("Arkadaşlık isteği kabul edildi!", "success");
+        } else {
+          await deleteDoc(ref);
+          showToast("Arkadaşlık isteği reddedildi.", "info");
+        }
+      } catch (err) {
+        handleFirestoreError(err, "Arkadaşlık yanıtı");
+      }
+    }
+
+    function confirmRemoveFriend(targetUid) {
+      const targetUser = state.users[targetUid];
+      const pairId = makePairId(state.currentUid, targetUid);
+      openConfirmModal({
+        title: "Arkadaşlıktan Çıkar",
+        message: `<strong>${escapeHtml(getUserDisplayName(targetUser))}</strong> adlı kişiyi arkadaş listenden çıkarmak istediğine emin misin?`,
+        confirmText: "Çıkar",
+        danger: true,
+        onConfirm: async () => {
+          try {
+            await deleteDoc(doc(db, "friendships", pairId));
+            showToast("Arkadaşlıktan çıkarıldı.", "info");
+          } catch (err) {
+            handleFirestoreError(err, "Arkadaş çıkarma");
+          }
+        }
+      });
+    }
+
+    async function saveProfileEdits(name, username, bio, avatar) {
+      if (!state.currentUid) return;
+      const cleanName = String(name || "").trim();
+      const cleanUser = String(username || "").trim().toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 20) || "uye";
+      if (!cleanName) {
+        showToast("Ad / takma ad boş olamaz.", "warning");
+        return;
+      }
+      try {
+        await updateDoc(doc(db, "users", state.currentUid), {
+          name: cleanName,
+          username: cleanUser,
+          bio: String(bio || "").trim(),
+          avatar: avatar || "",
+          updatedAt: Date.now()
+        });
+        if (auth.currentUser) {
+          try {
+            await updateProfile(auth.currentUser, { displayName: cleanName });
+          } catch (_) {}
+        }
+        popModal();
+        showToast("Profilin güncellendi!", "success");
+      } catch (err) {
+        handleFirestoreError(err, "Profil güncelleme");
+      }
+    }
+
+    async function addFavoriteMovie(movie) {
+      if (!state.currentUid || !movie) return;
+      const me = getMe();
+      const favs = Array.isArray(me.favorites) ? [...me.favorites] : [];
+      if (favs.some(f => Number(f.id) === Number(movie.id))) {
+        showToast("Bu film zaten Favori 10 listende.", "warning");
+        return;
+      }
+      if (favs.length >= 10) {
+        showToast("Favori vitrininde en fazla 10 film olabilir.", "warning");
+        return;
+      }
+      favs.push({
+        id: Number(movie.id),
+        title: movie.title || "Film",
+        year: movie.year || "",
+        poster_path: movie.poster_path || ""
+      });
+      try {
+        await updateDoc(doc(db, "users", state.currentUid), { favorites: favs, updatedAt: Date.now() });
+        showToast("Favori 10 vitrinine eklendi!", "success");
+      } catch (err) {
+        handleFirestoreError(err, "Favori ekleme");
+      }
+    }
+
+    async function removeFavoriteMovie(movieId) {
+      if (!state.currentUid) return;
+      const me = getMe();
+      const favs = (me.favorites || []).filter(f => Number(f.id) !== Number(movieId));
+      try {
+        await updateDoc(doc(db, "users", state.currentUid), { favorites: favs, updatedAt: Date.now() });
+        showToast("Favorilerden çıkarıldı.", "info");
+      } catch (err) {
+        handleFirestoreError(err, "Favori çıkarma");
+      }
+    }
+
+    async function moveFavoriteMovie(index, direction) {
+      if (!state.currentUid) return;
+      const me = getMe();
+      const favs = [...(me.favorites || [])];
+      const target = index + direction;
+      if (target < 0 || target >= favs.length) return;
+      [favs[index], favs[target]] = [favs[target], favs[index]];
+      try {
+        await updateDoc(doc(db, "users", state.currentUid), { favorites: favs, updatedAt: Date.now() });
+      } catch (err) {
+        handleFirestoreError(err, "Favori sıralama");
+      }
+    }
+
+    /* =========================================================================
+       11. KULÜP İŞLEMLERİ (KURUCU YETKİSİ + KULÜPTEN AYRILMA + FİLM ÇIKARMA)
+    ========================================================================= */
+    async function createClub(name, description, avatar) {
+      if (!state.currentUid) return;
+      const cleanName = String(name || "").trim();
+      if (!cleanName) {
+        showToast("Kulüp adı boş olamaz.", "warning");
+        return;
+      }
+      try {
+        const ref = await addDoc(collection(db, "clubs"), {
+          name: cleanName,
+          description: String(description || "").trim() || "Birlikte film izliyor ve puanlıyoruz.",
+          avatar: avatar || "",
+          ownerUid: state.currentUid,
+          ownerId: state.currentUid,
+          createdBy: state.currentUid,
+          members: [state.currentUid],
+          invited: [],
+          watchlist: [],
+          watched: [],
+          createdAt: Date.now(),
+          updatedAt: Date.now()
+        });
+        popModal();
+        ui.activeTab = "clubs";
+        ui.activeClubId = ref.id;
+        ui.clubSubTab = "watchlist";
+        showToast("Kulüp oluşturuldu!", "success");
+        render();
+      } catch (err) {
+        handleFirestoreError(err, "Kulüp oluşturma");
+      }
+    }
+
+    async function updateClubInfo(clubId, name, description, avatar) {
+      if (!state.currentUid || !clubId) return;
+      const cleanName = String(name || "").trim();
+      if (!cleanName) {
+        showToast("Kulüp adı boş olamaz.", "warning");
+        return;
+      }
+      try {
+        const clubRef = doc(db, "clubs", clubId);
+        await runTransaction(db, async (tx) => {
+          const snap = await tx.get(clubRef);
+          if (!snap.exists()) throw new Error("HF_Kulüp bulunamadı.");
+          const data = snap.data();
+          if (!isClubFounder(data, state.currentUid)) {
+            throw new Error("HF_Bu işlem sadece kulüp kurucusuna aittir.");
+          }
+          tx.update(clubRef, {
+            name: cleanName,
+            description: String(description || "").trim(),
+            avatar: avatar || "",
+            updatedAt: Date.now()
+          });
+        });
+        popModal();
+        showToast("Kulüp bilgileri güncellendi!", "success");
+        refreshTopClubProfileModal(clubId);
+      } catch (err) {
+        handleFirestoreError(err, "Kulüp düzenleme");
+      }
+    }
+
+    async function inviteUserToClub(clubId, targetUid) {
+      if (!state.currentUid || !clubId || !targetUid) return;
+      try {
+        const clubRef = doc(db, "clubs", clubId);
+        await runTransaction(db, async (tx) => {
+          const snap = await tx.get(clubRef);
+          if (!snap.exists()) throw new Error("HF_Kulüp bulunamadı.");
+          const data = snap.data();
+          if (!isClubFounder(data, state.currentUid)) {
+            throw new Error("HF_Sadece kulüp kurucusu üye davet edebilir.");
+          }
+          const members = Array.isArray(data.members) ? data.members : [];
+          const invited = getClubInvitedList(data);
+          if (members.includes(targetUid)) throw new Error("HF_Bu kullanıcı zaten kulüp üyesi.");
+          if (invited.includes(targetUid)) throw new Error("HF_Bu kullanıcıya zaten davet gönderildi.");
+          tx.update(clubRef, {
+            invited: [...invited, targetUid],
+            updatedAt: Date.now()
+          });
+        });
+        showToast("Kulüp daveti gönderildi!", "success");
+      } catch (err) {
+        handleFirestoreError(err, "Üye daveti");
+      }
+    }
+
+    async function cancelClubInvite(clubId, targetUid) {
+      if (!state.currentUid || !clubId || !targetUid) return;
+      try {
+        const clubRef = doc(db, "clubs", clubId);
+        await runTransaction(db, async (tx) => {
+          const snap = await tx.get(clubRef);
+          if (!snap.exists()) throw new Error("HF_Kulüp bulunamadı.");
+          const data = snap.data();
+          if (!isClubFounder(data, state.currentUid)) {
+            throw new Error("HF_Sadece kulüp kurucusu daveti iptal edebilir.");
+          }
+          const invited = getClubInvitedList(data).filter(u => u !== targetUid);
+          tx.update(clubRef, {
+            invited,
+            pendingInvites: arrayRemove(targetUid),
+            updatedAt: Date.now()
+          });
+        });
+        showToast("Davet iptal edildi.", "info");
+      } catch (err) {
+        handleFirestoreError(err, "Davet iptali");
+      }
+    }
+
+    async function respondClubInvite(clubId, accept) {
+      if (!state.currentUid || !clubId) return;
+      try {
+        const clubRef = doc(db, "clubs", clubId);
+        await runTransaction(db, async (tx) => {
+          const snap = await tx.get(clubRef);
+          if (!snap.exists()) throw new Error("HF_Kulüp bulunamadı.");
+          const data = snap.data();
+          const invited = getClubInvitedList(data).filter(u => u !== state.currentUid);
+          const members = Array.isArray(data.members) ? [...data.members] : [];
+          if (accept && !members.includes(state.currentUid)) {
+            members.push(state.currentUid);
+          }
+          tx.update(clubRef, {
+            invited,
+            pendingInvites: arrayRemove(state.currentUid),
+            members,
+            updatedAt: Date.now()
+          });
+        });
+        showToast(accept ? "Kulübe katıldın!" : "Kulüp daveti reddedildi.", accept ? "success" : "info");
+      } catch (err) {
+        handleFirestoreError(err, "Kulüp daveti yanıtı");
+      }
+    }
+
+    function confirmKickClubMember(clubId, targetUid) {
+      const targetUser = state.users[targetUid];
+      openConfirmModal({
+        title: "Üyeyi Kulüpten Çıkar",
+        message: `<strong>${escapeHtml(getUserDisplayName(targetUser))}</strong> adlı üyeyi kulüpten çıkarmak istediğine emin misin? Kalan tüm üyelerin puanladığı filmler otomatik olarak İzlenenler listesine geçer.`,
+        confirmText: "Üyeyi Çıkar",
+        danger: true,
+        onConfirm: async () => {
+          try {
+            const clubRef = doc(db, "clubs", clubId);
+            await runTransaction(db, async (tx) => {
+              const snap = await tx.get(clubRef);
+              if (!snap.exists()) throw new Error("HF_Kulüp bulunamadı.");
+              const data = snap.data();
+              if (!isClubFounder(data, state.currentUid)) {
+                throw new Error("HF_Sadece kulüp kurucusu üye çıkarabilir.");
+              }
+              if (targetUid === state.currentUid) {
+                throw new Error("HF_Kurucu kendisini çıkaramaz.");
+              }
+              const newMembers = (data.members || []).filter(u => u !== targetUid);
+              const promoted = promoteCompletedWatchlistMovies({ ...data, members: newMembers });
+              tx.update(clubRef, {
+                members: newMembers,
+                watchlist: promoted.watchlist,
+                watched: promoted.watched,
+                updatedAt: Date.now()
+              });
+            });
+            showToast("Üye kulüpten çıkarıldı.", "info");
+          } catch (err) {
+            handleFirestoreError(err, "Üye çıkarma");
+          }
+        }
+      });
+    }
+
+    function confirmTransferClubOwnership(clubId, targetUid) {
+      const targetUser = state.users[targetUid];
+      openConfirmModal({
+        title: "Kuruculuğu Devret",
+        message: `Kulüp kuruculuğunu <strong>${escapeHtml(getUserDisplayName(targetUser))}</strong> adlı üyeye devretmek istediğine emin misin? Devrettikten sonra normal üye olacaksın.`,
+        confirmText: "Kurucu Yap",
+        danger: false,
+        onConfirm: async () => {
+          try {
+            const clubRef = doc(db, "clubs", clubId);
+            await runTransaction(db, async (tx) => {
+              const snap = await tx.get(clubRef);
+              if (!snap.exists()) throw new Error("HF_Kulüp bulunamadı.");
+              const data = snap.data();
+              if (!isClubFounder(data, state.currentUid)) {
+                throw new Error("HF_Sadece kulüp kurucusu yetki devredebilir.");
+              }
+              if (!(data.members || []).includes(targetUid)) {
+                throw new Error("HF_Seçilen kişi kulüp üyesi değil.");
+              }
+              tx.update(clubRef, {
+                ownerUid: targetUid,
+                ownerId: targetUid,
+                createdBy: targetUid,
+                updatedAt: Date.now()
+              });
+            });
+            showToast("Kuruculuk devredildi!", "success");
+          } catch (err) {
+            handleFirestoreError(err, "Kuruculuk devri");
+          }
+        }
+      });
+    }
+
+    function confirmDeleteClub(clubId) {
+      const club = state.clubs[clubId];
+      openConfirmModal({
+        title: "Kulübü Kalıcı Olarak Sil",
+        message: `<strong>${escapeHtml(club?.name || "Bu kulüp")}</strong> kalıcı olarak silinecek. Bu işlem geri alınamaz. Üyelerin kendi Kütüphanem puanları korunur.`,
+        confirmText: "Kulübü Sil",
+        danger: true,
+        onConfirm: async () => {
+          try {
+            const clubRef = doc(db, "clubs", clubId);
+            const snap = await getDoc(clubRef);
+            if (!snap.exists()) {
+              closeAllModals();
+              ui.activeClubId = null;
+              render();
+              return;
+            }
+            if (!isClubFounder(snap.data(), state.currentUid)) {
+              showToast("Sadece kulüp kurucusu kulübü silebilir.", "warning");
+              return;
+            }
+            await deleteDoc(clubRef);
+            closeAllModals();
+            ui.activeClubId = null;
+            ui.activeTab = "clubs";
+            showToast("Kulüp silindi.", "info");
+            render();
+          } catch (err) {
+            handleFirestoreError(err, "Kulüp silme");
+          }
+        }
+      });
+    }
+
+    function confirmLeaveClub(clubId) {
+      const club = state.clubs[clubId];
+      if (!club) return;
+      if (isClubFounder(club, state.currentUid)) {
+        showToast("Kurucu olarak ayrılmak için önce kuruculuğu bir üyeye devretmeli veya kulübü silmelisin.", "warning");
+        return;
+      }
+      openConfirmModal({
+        title: "Kulüpten Ayrıl",
+        message: `<strong>${escapeHtml(club.name)}</strong> kulübünden ayrılmak istediğine emin misin? Kendi <strong>Kütüphanem</strong> listendeki puan ve yorumların korunmaya devam eder.`,
+        confirmText: "Kulüpten Ayrıl",
+        danger: true,
+        onConfirm: async () => {
+          try {
+            const clubRef = doc(db, "clubs", clubId);
+            await runTransaction(db, async (tx) => {
+              const snap = await tx.get(clubRef);
+              if (!snap.exists()) return;
+              const data = snap.data();
+              if (isClubFounder(data, state.currentUid)) {
+                throw new Error("HF_Kurucu doğrudan ayrılamaz; önce kuruculuğu devret veya kulübü sil.");
+              }
+              const newMembers = (data.members || []).filter(u => u !== state.currentUid);
+              const promoted = promoteCompletedWatchlistMovies({ ...data, members: newMembers });
+              tx.update(clubRef, {
+                members: newMembers,
+                watchlist: promoted.watchlist,
+                watched: promoted.watched,
+                updatedAt: Date.now()
+              });
+            });
+            closeAllModals();
+            ui.activeClubId = null;
+            ui.activeTab = "clubs";
+            showToast("Kulüpten ayrıldın.", "info");
+            render();
+          } catch (err) {
+            handleFirestoreError(err, "Kulüpten ayrılma");
+          }
+        }
+      });
+    }
+
+    async function addMovieToClubWatchlist(clubId, movie) {
+      if (!state.currentUid || !clubId || !movie) return;
+      const cleanMovie = {
+        id: Number(movie.id),
+        title: movie.title || "Film",
+        year: movie.year || "",
+        poster_path: movie.poster_path || "",
+        backdrop_path: movie.backdrop_path || "",
+        overview: movie.overview || "",
+        vote_average: movie.vote_average || 0
+      };
+      try {
+        const clubRef = doc(db, "clubs", clubId);
+        await runTransaction(db, async (tx) => {
+          const snap = await tx.get(clubRef);
+          if (!snap.exists()) throw new Error("HF_Kulüp bulunamadı.");
+          const data = snap.data();
+          if (!(data.members || []).includes(state.currentUid)) {
+            throw new Error("HF_Bu kulübün üyesi değilsin.");
+          }
+          const watchlist = Array.isArray(data.watchlist) ? [...data.watchlist] : [];
+          const watched = Array.isArray(data.watched) ? [...data.watched] : [];
+          const existsInWatchlist = watchlist.some(x => Number(x.movieId) === Number(movie.id));
+          const existsInWatched = watched.some(x => Number(x.movieId) === Number(movie.id));
+          if (existsInWatchlist || existsInWatched) {
+            throw new Error("HF_Bu film zaten kulübün listelerinde mevcut!");
+          }
+          watchlist.push({
+            movieId: Number(movie.id),
+            movie: cleanMovie,
+            addedBy: state.currentUid,
+            addedAt: Date.now(),
+            ratings: {}
+          });
+          tx.update(clubRef, { watchlist, updatedAt: Date.now() });
+        });
+        showToast("Film kulüp izleme sırasına eklendi!", "success");
+      } catch (err) {
+        handleFirestoreError(err, "Kulübe film ekleme");
+      }
+    }
+
+    function confirmRemoveMovieFromClub(clubId, listKey, movieId) {
+      const club = state.clubs[clubId];
+      if (!club) return;
+      if (!isClubFounder(club, state.currentUid)) {
+        showToast("Bu işlemi yalnızca kulüp kurucusu yapabilir.", "warning");
+        return;
+      }
+      const listArr = Array.isArray(club[listKey]) ? club[listKey] : [];
+      const item = listArr.find(x => Number(x.movieId) === Number(movieId));
+      const movieTitle = item?.movie?.title || state.movieCache[Number(movieId)]?.title || "Bu film";
+      const listLabel = listKey === "watchlist" ? "İzlenecekler" : "İzlenenler";
+
+      openConfirmModal({
+        title: "Filmi Kulüp Listesinden Çıkar",
+        message: `<strong>${escapeHtml(movieTitle)}</strong> filmini kulübün <strong>${listLabel}</strong> listesinden çıkarmak istediğine emin misin? Üyelerin kendi Kütüphanem puanları korunur.`,
+        confirmText: "Kulüpten Çıkar",
+        danger: true,
+        onConfirm: async () => {
+          try {
+            const clubRef = doc(db, "clubs", clubId);
+            await runTransaction(db, async (tx) => {
+              const snap = await tx.get(clubRef);
+              if (!snap.exists()) throw new Error("HF_Kulüp bulunamadı.");
+              const data = snap.data();
+              if (!isClubFounder(data, state.currentUid)) {
+                throw new Error("HF_Bu işlemi yalnızca kulüp kurucusu yapabilir.");
+              }
+              const currentList = Array.isArray(data[listKey]) ? data[listKey] : [];
+              const updatedList = currentList.filter(x => Number(x.movieId) !== Number(movieId));
+              tx.update(clubRef, {
+                [listKey]: updatedList,
+                updatedAt: Date.now()
+              });
+            });
+            showToast(`"${movieTitle}" kulüp listesinden çıkarıldı.`, "info");
+            const top = ui.modalStack[ui.modalStack.length - 1];
+            if (top && top.type === "movieDetail" && top.clubId === clubId && Number(top.movieId) === Number(movieId)) {
+              popModal();
+            }
+          } catch (err) {
+            handleFirestoreError(err, "Kulüpten film çıkarma");
+          }
+        }
+      });
+    }
+
+    async function reorderClubWatchlist(clubId, fromIndex, toIndex) {
+      if (!state.currentUid || !clubId || fromIndex === toIndex) return;
+      try {
+        const clubRef = doc(db, "clubs", clubId);
+        await runTransaction(db, async (tx) => {
+          const snap = await tx.get(clubRef);
+          if (!snap.exists()) return;
+          const data = snap.data();
+          const list = Array.isArray(data.watchlist) ? [...data.watchlist] : [];
+          if (fromIndex < 0 || toIndex < 0 || fromIndex >= list.length || toIndex >= list.length) return;
+          const [moved] = list.splice(fromIndex, 1);
+          list.splice(toIndex, 0, moved);
+          tx.update(clubRef, { watchlist: list, updatedAt: Date.now() });
+        });
+      } catch (err) {
+        handleFirestoreError(err, "Sıra değiştirme");
+      }
+    }
+
+    async function submitClubRating(clubId, movie, scores, comment) {
+      if (!state.currentUid || !clubId || !movie) return;
+      const average = calcScoresAvg(scores);
+      const myUid = state.currentUid;
+      let promotedNow = false;
+
+      try {
+        const clubRef = doc(db, "clubs", clubId);
+        await runTransaction(db, async (tx) => {
+          const snap = await tx.get(clubRef);
+          if (!snap.exists()) throw new Error("HF_Kulüp bulunamadı.");
+          const data = snap.data();
+          if (!(data.members || []).includes(myUid)) {
+            throw new Error("HF_Bu kulübün üyesi değilsin.");
+          }
+
+          const ratingPayload = {
+            scores,
+            average,
+            comment: String(comment || "").trim(),
+            userId: myUid,
+            updatedAt: Date.now()
+          };
+
+          let watchlist = Array.isArray(data.watchlist) ? data.watchlist.map(x => ({ ...x, ratings: { ...(x.ratings || {}) } })) : [];
+          let watched = Array.isArray(data.watched) ? data.watched.map(x => ({ ...x, ratings: { ...(x.ratings || {}) } })) : [];
+
+          const wlIdx = watchlist.findIndex(x => Number(x.movieId) === Number(movie.id));
+          const wdIdx = watched.findIndex(x => Number(x.movieId) === Number(movie.id));
+
+          if (wlIdx !== -1) {
+            watchlist[wlIdx].ratings[myUid] = ratingPayload;
+            const res = promoteCompletedWatchlistMovies({ ...data, watchlist, watched });
+            watchlist = res.watchlist;
+            watched = res.watched;
+            promotedNow = res.promotedCount > 0;
+          } else if (wdIdx !== -1) {
+            watched[wdIdx].ratings[myUid] = ratingPayload;
+          } else {
+            throw new Error("HF_Film kulüp listesinde bulunamadı.");
+          }
+
+          tx.update(clubRef, { watchlist, watched, updatedAt: Date.now() });
+        });
+
+        await savePersonalRating(movie, scores, comment);
+
+        if (promotedNow) {
+          showToast("Tüm üyeler puanladı! Film İzlenenler listesine taşındı.", "success");
+        }
+      } catch (err) {
+        handleFirestoreError(err, "Kulüp puanlama");
+      }
+    }
+
+    /* =========================================================================
+       12. ÇOK KATMANLI MODAL YIĞINI (BACK BUTTON & SCROLL KORUMA DESTEKLİ)
+    ========================================================================= */
+    function pushModal(modalObj) {
+      ui.modalStack.push(modalObj);
+      renderModalRoot();
+    }
+
+    function popModal() {
+      ui.modalStack.pop();
+      renderModalRoot();
+    }
+
+    function closeAllModals() {
+      ui.modalStack = [];
+      lastRenderedModalKey = null;
+      renderModalRoot();
+    }
+
+    function refreshTopClubProfileModal(clubId) {
+      const top = ui.modalStack[ui.modalStack.length - 1];
+      if (top && top.type === "clubProfile" && top.clubId === clubId) {
+        renderModalRoot();
+      }
+    }
+
+    function getModalIdentityKey(modalObj) {
+      if (!modalObj) return null;
+      return `${modalObj.type || ""}:${modalObj.clubId || ""}:${modalObj.movieId || ""}:${modalObj.uid || ""}`;
+    }
+
+    function renderModalRoot() {
+      const root = document.getElementById("hf-modal-root");
+      if (!root) return;
+      if (ui.modalStack.length === 0) {
+        root.innerHTML = "";
+        lastRenderedModalKey = null;
+        return;
+      }
+
+      const top = ui.modalStack[ui.modalStack.length - 1];
+      const currentKey = getModalIdentityKey(top);
+      const isSameModalRefresh = Boolean(lastRenderedModalKey && lastRenderedModalKey === currentKey);
+
+      const prevBodyEl = root.querySelector(".hf-modal-body");
+      const prevScrollTop = isSameModalRefresh && prevBodyEl ? prevBodyEl.scrollTop : 0;
+      const prevInviteEl = isSameModalRefresh ? document.getElementById("hf-club-invite-search") : null;
+      const prevInviteVal = prevInviteEl ? prevInviteEl.value : "";
+      const wasInviteFocused = Boolean(prevInviteEl && document.activeElement === prevInviteEl);
+
+      const hasBack = ui.modalStack.length > 1;
+      const bodyHtml = typeof top.renderBody === "function" ? top.renderBody() : (top.html || "");
+
+      root.innerHTML = `
+        <div class="fixed inset-0 z-[90] bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4" onclick="closeAllModals()">
+          <div class="w-full sm:max-w-lg max-h-[90vh] bg-[#1c2228] border-t sm:border border-[#2c3440] rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden ${isSameModalRefresh ? "" : "hf-fade"}"
+               onclick="event.stopPropagation()">
+            <!-- Modal Header -->
+            <div class="flex items-center justify-between gap-3 px-4 py-3.5 border-b border-[#2c3440] bg-[#1c2228] shrink-0">
+              <div class="flex items-center gap-2 min-w-0">
+                ${hasBack ? `
+                  <button type="button" onclick="popModal()" title="Geri"
+                          class="w-8 h-8 rounded-xl bg-[#242c34] hover:bg-[#2c3440] flex items-center justify-center text-white font-bold transition shrink-0">
+                    ←
+                  </button>
+                ` : ""}
+                <h3 class="text-sm font-extrabold text-white truncate">${escapeHtml(top.title || "")}</h3>
+              </div>
+              <button type="button" onclick="closeAllModals()" title="Kapat"
+                      class="w-8 h-8 rounded-xl bg-[#242c34] hover:bg-[#2c3440] flex items-center justify-center text-[#9ab] hover:text-white text-sm font-bold transition shrink-0">
+                ✕
+              </button>
+            </div>
+            <!-- Modal Body -->
+            <div class="hf-modal-body p-4 overflow-y-auto flex-1 space-y-4">
+              ${bodyHtml}
+            </div>
+          </div>
+        </div>
+      `;
+
+      lastRenderedModalKey = currentKey;
+
+      if (isSameModalRefresh && prevScrollTop > 0) {
+        const newBody = root.querySelector(".hf-modal-body");
+        if (newBody) newBody.scrollTop = prevScrollTop;
+      }
+
+      if (typeof top.onMount === "function") {
+        setTimeout(() => {
+          top.onMount(prevInviteVal);
+          if (wasInviteFocused) {
+            const newInviteEl = document.getElementById("hf-club-invite-search");
+            if (newInviteEl) {
+              newInviteEl.focus();
+              newInviteEl.setSelectionRange(newInviteEl.value.length, newInviteEl.value.length);
+            }
+          }
+        }, 0);
+      }
+    }
+
+    /* =========================================================================
+       13. MODALLAR (FİLM DETAY, PUANLAMA, FİLM EKLE, KULÜP PROFİLİ, PROFİL)
+    ========================================================================= */
+    function renderMyReviewCard(entry, label = "Senin Puanın & Yorumun") {
+      if (!entry) return "";
+      const scores = entry.scores || null;
+      const avg = entry.average || (scores ? calcScoresAvg(scores) : 0);
+      const comment = String(entry.comment || "").trim();
+      if (!scores && !avg && !comment) return "";
+
+      return `
+        <div class="bg-[#14181c] border border-[#00e054]/35 rounded-2xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-extrabold text-[#00e054] uppercase tracking-wide">${escapeHtml(label)}</span>
+            ${avg ? `<span class="px-2.5 py-0.5 rounded-full bg-[#00e054]/15 text-[#00e054] text-xs font-black">★ ${avg} / 10</span>` : ""}
+          </div>
+          ${scores ? `
+            <div class="grid grid-cols-5 gap-1.5 text-center">
+              ${RATING_CATEGORIES.map(c => `
+                <div class="bg-[#1c2228] rounded-xl p-1.5 border border-[#2c3440]">
+                  <p class="text-[9px] text-[#9ab] truncate">${c.short}</p>
+                  <p class="text-xs font-black text-white mt-0.5">${scores[c.key] ?? "-"}</p>
+                </div>
+              `).join("")}
+            </div>
+          ` : ""}
+          ${comment ? `
+            <p class="text-xs text-[#e6edf3] leading-relaxed whitespace-pre-line bg-[#1c2228] border border-[#2c3440] rounded-xl p-3">"${escapeHtml(comment)}"</p>
+          ` : `
+            <p class="text-[11px] text-[#9ab]/75 italic">Bu film için henüz yazılı yorum eklemedin.</p>
+          `}
+        </div>
+      `;
+    }
+
+    async function openMovieDetailModal(movieId, clubId = null) {
+      const id = Number(movieId);
+      const initial = state.movieCache[id] || { id, title: "Yükleniyor...", year: "" };
+
+      const modalObj = {
+        type: "movieDetail",
+        movieId: id,
+        clubId: clubId || null,
+        title: initial.title,
+        renderBody: () => {
+          const m = state.movieCache[id] || initial;
+          const backdrop = getBackdropUrl(m);
+          const myEntry = state.myLibrary[String(id)];
+          const friendData = getFriendsRatingsForMovie(id);
+          const club = clubId ? state.clubs[clubId] : null;
+          const amClubFounder = club ? isClubFounder(club, state.currentUid) : false;
+
+          let clubItem = null;
+          let clubListKey = null;
+          if (club) {
+            const inWl = (club.watchlist || []).find(x => Number(x.movieId) === id);
+            if (inWl) {
+              clubItem = inWl;
+              clubListKey = "watchlist";
+            } else {
+              const inWd = (club.watched || []).find(x => Number(x.movieId) === id);
+              if (inWd) {
+                clubItem = inWd;
+                clubListKey = "watched";
+              }
+            }
+          }
+          const clubStats = clubItem ? calcClubItemStats(clubItem) : null;
+          const myClubRating = clubItem?.ratings?.[state.currentUid] || null;
+
+          // Determine current user's review to display
+          const myReviewToShow = clubId
+            ? (myClubRating || (myEntry?.status === "watched" ? myEntry : null))
+            : (myEntry?.status === "watched" ? myEntry : null);
+          const myReviewLabel = clubId && myClubRating
+            ? "Senin Puanın & Yorumun (Kulüp)"
+            : "Senin Puanın & Yorumun";
+
+          return `
+            <div class="space-y-4">
+              ${backdrop ? `
+                <div class="relative -mx-4 -mt-4 h-40 overflow-hidden bg-[#14181c]">
+                  <img src="${escapeHtml(backdrop)}" class="w-full h-full object-cover opacity-55" />
+                  <div class="absolute inset-0 bg-gradient-to-t from-[#1c2228] via-[#1c2228]/40 to-transparent"></div>
+                </div>
+              ` : ""}
+
+              <div class="flex gap-3.5 ${backdrop ? "-mt-14 relative z-10" : ""}">
+                ${renderPoster(m, "w-24 h-36", "rounded-2xl border border-white/10 shadow-xl")}
+                <div class="flex-1 min-w-0 pt-1 space-y-1.5">
+                  <h4 class="text-base font-black text-white leading-tight">${escapeHtml(m.title)}</h4>
+                  <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-[#9ab]">
+                    ${m.year ? `<span>${escapeHtml(m.year)}</span>` : ""}
+                    ${m.runtime ? `<span>· ${m.runtime} dk</span>` : ""}
+                    ${m.vote_average ? `<span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400 font-bold">TMDB ★ ${m.vote_average}</span>` : ""}
+                  </div>
+                  ${m.director ? `<p class="text-xs text-[#9ab]">Yönetmen: <span class="text-white font-semibold">${escapeHtml(m.director)}</span></p>` : ""}
+                  ${(m.genres && m.genres.length) ? `
+                    <div class="flex flex-wrap gap-1 pt-0.5">
+                      ${m.genres.slice(0, 3).map(g => `<span class="px-2 py-0.5 rounded-lg bg-[#242c34] border border-[#2c3440] text-[10px] text-[#9ab]">${escapeHtml(g)}</span>`).join("")}
+                    </div>
+                  ` : ""}
+                </div>
+              </div>
+
+              ${m.overview ? `
+                <p class="text-xs text-[#d0d7de] leading-relaxed bg-[#14181c] border border-[#2c3440] rounded-2xl p-3">${escapeHtml(m.overview)}</p>
+              ` : ""}
+
+              <!-- Quick Actions -->
+              <div class="flex flex-wrap gap-2">
+                ${clubId ? `
+                  <button type="button" onclick="openRatingModal(${id}, '${clubId}')"
+                          class="flex-1 py-2.5 px-3 rounded-xl bg-[#00e054] hover:bg-[#00c84b] text-[#14181c] text-xs font-extrabold transition">
+                    ${myClubRating ? "Puanımı Düzenle (Kulüp)" : "İzledim & Puanla (Kulüp)"}
+                  </button>
+                  ${amClubFounder && clubListKey ? `
+                    <button type="button" onclick="confirmRemoveMovieFromClub('${clubId}', '${clubListKey}', ${id})"
+                            class="py-2.5 px-3 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-400 text-xs font-bold transition">
+                      Kulüpten Çıkar
+                    </button>
+                  ` : ""}
+                ` : `
+                  <button type="button" onclick="openRatingModal(${id}, null)"
+                          class="flex-1 py-2.5 px-3 rounded-xl bg-[#00e054] hover:bg-[#00c84b] text-[#14181c] text-xs font-extrabold transition">
+                    ${myEntry?.status === "watched" ? "Puanımı Düzenle" : "İzledim & Puanla"}
+                  </button>
+                  ${!myEntry ? `
+                    <button type="button" onclick="addMovieToPersonalLibrary(state.movieCache[${id}], 'watchlist')"
+                            class="py-2.5 px-3 rounded-xl bg-[#242c34] hover:bg-[#2c3440] border border-[#2c3440] text-white text-xs font-bold transition">
+                      + İzleneceklere Ekle
+                    </button>
+                  ` : `
+                    <button type="button" onclick="confirmRemoveMovieFromPersonalLibrary(${id})"
+                            class="py-2.5 px-3 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-400 text-xs font-bold transition">
+                      Listeden Kaldır
+                    </button>
+                  `}
+                `}
+              </div>
+
+              <!-- Current User's Own Rating & Comment -->
+              ${renderMyReviewCard(myReviewToShow, myReviewLabel)}
+
+              <!-- Club Ratings Summary -->
+              ${clubStats ? `
+                <div class="bg-[#14181c] border border-[#00e054]/30 rounded-2xl p-3.5 space-y-3">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-extrabold text-white">Kulüp Genel Puanı (${clubStats.count})</span>
+                    <span class="px-2.5 py-1 rounded-full bg-[#00e054]/15 text-[#00e054] text-xs font-black">★ ${clubStats.overall} / 10</span>
+                  </div>
+                  <div class="grid grid-cols-5 gap-1.5 text-center">
+                    ${RATING_CATEGORIES.map(c => `
+                      <div class="bg-[#1c2228] rounded-xl p-1.5 border border-[#2c3440]">
+                        <p class="text-[9px] text-[#9ab] truncate">${c.short}</p>
+                        <p class="text-xs font-black text-white">${clubStats.catAvgs[c.key] || "-"}</p>
+                      </div>
+                    `).join("")}
+                  </div>
+                  <div class="space-y-2 pt-1">
+                    ${clubStats.entries.map(([uId, r]) => {
+                      const u = state.users[uId];
+                      const isMe = uId === state.currentUid;
+                      return `
+                        <div class="bg-[#1c2228] border ${isMe ? "border-[#00e054]/40" : "border-[#2c3440]"} rounded-xl p-2.5 space-y-1">
+                          <div class="flex items-center justify-between gap-2">
+                            <button type="button" onclick="openUserProfileModal('${uId}')" class="flex items-center gap-2 min-w-0">
+                              <img src="${escapeHtml(getUserAvatar(u))}" class="w-6 h-6 rounded-full object-cover border border-[#00e054]/50" />
+                              <span class="text-xs font-bold text-white truncate">${escapeHtml(getUserDisplayName(u))}</span>
+                              ${isMe ? `<span class="px-1.5 py-0.5 rounded bg-[#00e054]/15 text-[#00e054] text-[9px] font-black shrink-0">Sen</span>` : ""}
+                            </button>
+                            <span class="text-xs font-black text-[#00e054] shrink-0">★ ${r.average || calcScoresAvg(r.scores)}</span>
+                          </div>
+                          ${r.comment ? `<p class="text-[11px] text-[#d0d7de] whitespace-pre-line italic">"${escapeHtml(r.comment)}"</p>` : ""}
+                        </div>
+                      `;
+                    }).join("")}
+                  </div>
+                </div>
+              ` : ""}
+
+              <!-- Friends Ratings Summary -->
+              ${friendData ? `
+                <div class="bg-[#14181c] border border-[#2c3440] rounded-2xl p-3.5 space-y-2.5">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-extrabold text-white">Arkadaşlarının Puanları (${friendData.items.length})</span>
+                    <span class="text-xs font-black text-amber-400">★ ${friendData.overall}</span>
+                  </div>
+                  <div class="grid grid-cols-5 gap-1.5 text-center">
+                    ${RATING_CATEGORIES.map(c => `
+                      <div class="bg-[#1c2228] rounded-xl p-1.5 border border-[#2c3440]">
+                        <p class="text-[9px] text-[#9ab] truncate">${c.short}</p>
+                        <p class="text-xs font-black text-white">${friendData.catAvgs[c.key] || "-"}</p>
+                      </div>
+                    `).join("")}
+                  </div>
+                  <div class="space-y-2">
+                    ${friendData.items.map(x => `
+                      <div class="bg-[#1c2228] border border-[#2c3440] rounded-xl p-2.5 space-y-1">
+                        <div class="flex items-center justify-between">
+                          <button type="button" onclick="openUserProfileModal('${x.user.uid}')" class="flex items-center gap-2">
+                            <img src="${escapeHtml(getUserAvatar(x.user))}" class="w-6 h-6 rounded-full object-cover border border-[#00e054]" />
+                            <span class="text-xs font-bold text-white">${escapeHtml(getUserDisplayName(x.user))}</span>
+                          </button>
+                          <span class="text-xs font-black text-[#00e054]">★ ${x.avg}</span>
+                        </div>
+                        ${x.comment ? `<p class="text-[11px] text-[#d0d7de] whitespace-pre-line italic">"${escapeHtml(x.comment)}"</p>` : ""}
+                      </div>
+                    `).join("")}
+                  </div>
+                </div>
+              ` : ""}
+            </div>
+          `;
+        }
+      };
+
+      pushModal(modalObj);
+      await fetchTmdbMovieDetails(id);
+      modalObj.title = state.movieCache[id]?.title || modalObj.title;
+      const top = ui.modalStack[ui.modalStack.length - 1];
+      if (top === modalObj) {
+        renderModalRoot();
+      }
+    }
+
+    function openRatingModal(movieId, clubId = null) {
+      const id = Number(movieId);
+      const m = state.movieCache[id] || { id, title: "Film", year: "" };
+      let existingScores = null;
+      let existingComment = "";
+
+      if (clubId && state.clubs[clubId]) {
+        const club = state.clubs[clubId];
+        const item = (club.watchlist || []).find(x => Number(x.movieId) === id)
+          || (club.watched || []).find(x => Number(x.movieId) === id);
+        if (item?.ratings?.[state.currentUid]) {
+          existingScores = item.ratings[state.currentUid].scores;
+          existingComment = item.ratings[state.currentUid].comment || "";
+        }
+      }
+      if (!existingScores && state.myLibrary[String(id)]?.scores) {
+        existingScores = state.myLibrary[String(id)].scores;
+        existingComment = state.myLibrary[String(id)].comment || "";
+      }
+
+      const scores = {
+        senaryo: existingScores?.senaryo || 7,
+        oyunculuk: existingScores?.oyunculuk || 7,
+        muzik: existingScores?.muzik || 7,
+        gorsel: existingScores?.gorsel || 7,
+        etki: existingScores?.etki || 7
+      };
+
+      pushModal({
+        type: "rating",
+        movieId: id,
+        clubId: clubId || null,
+        title: `Puanla: ${m.title}`,
+        html: `
+          <form id="hf-rating-form" class="space-y-4">
+            <div class="flex items-center gap-3 bg-[#14181c] border border-[#2c3440] rounded-2xl p-3">
+              ${renderPoster(m, "w-12 h-[72px]", "rounded-xl")}
+              <div class="flex-1 min-w-0">
+                <p class="text-sm font-extrabold text-white truncate">${escapeHtml(m.title)}</p>
+                <p class="text-xs text-[#9ab]">${escapeHtml(m.year)}${clubId ? " · Kulüp & Kütüphane" : " · Kütüphanem"}</p>
+              </div>
+              <div class="text-right shrink-0">
+                <p class="text-[10px] text-[#9ab] uppercase font-bold">Genel Puan</p>
+                <p id="hf-rating-live-avg" class="text-xl font-black text-[#00e054]">${calcScoresAvg(scores)}</p>
+              </div>
+            </div>
+
+            <div class="space-y-3">
+              ${RATING_CATEGORIES.map(c => `
+                <div class="bg-[#14181c] border border-[#2c3440] rounded-2xl p-3 space-y-2">
+                  <div class="flex items-center justify-between text-xs">
+                    <span class="font-bold text-white">${c.label}</span>
+                    <span id="hf-val-${c.key}" class="font-black text-[#00e054]">${scores[c.key]} / 10</span>
+                  </div>
+                  <input type="range" min="1" max="10" step="0.5" value="${scores[c.key]}" id="hf-range-${c.key}"
+                         class="hf-slider" />
+                </div>
+              `).join("")}
+            </div>
+
+            <div class="space-y-1.5">
+              <label class="text-xs font-bold text-[#9ab]">Yorumun / Notların</label>
+              <textarea id="hf-rating-comment" rows="3" placeholder="Bu film hakkında ne düşündün?"
+                        class="w-full rounded-2xl bg-[#14181c] border border-[#2c3440] focus:border-[#00e054] outline-none p-3 text-xs text-white resize-none">${escapeHtml(existingComment)}</textarea>
+            </div>
+
+            <button type="submit"
+                    class="w-full py-3 rounded-2xl bg-[#00e054] hover:bg-[#00c84b] text-[#14181c] text-xs font-black transition shadow-lg">
+              Puanı Kaydet
+            </button>
+          </form>
+        `,
+        onMount: () => {
+          const updateAvg = () => {
+            const cur = {};
+            RATING_CATEGORIES.forEach(c => {
+              const v = parseFloat(document.getElementById(`hf-range-${c.key}`)?.value || "7");
+              cur[c.key] = v;
+              const lbl = document.getElementById(`hf-val-${c.key}`);
+              if (lbl) lbl.textContent = `${v} / 10`;
+            });
+            const avgEl = document.getElementById("hf-rating-live-avg");
+            if (avgEl) avgEl.textContent = calcScoresAvg(cur);
+          };
+          RATING_CATEGORIES.forEach(c => {
+            const el = document.getElementById(`hf-range-${c.key}`);
+            if (el) el.addEventListener("input", updateAvg);
+          });
+          const form = document.getElementById("hf-rating-form");
+          if (form) {
+            form.onsubmit = async (e) => {
+              e.preventDefault();
+              const finalScores = {};
+              RATING_CATEGORIES.forEach(c => {
+                finalScores[c.key] = parseFloat(document.getElementById(`hf-range-${c.key}`)?.value || "7");
+              });
+              const comment = document.getElementById("hf-rating-comment")?.value || "";
+              popModal();
+              if (clubId) {
+                await submitClubRating(clubId, m, finalScores, comment);
+              } else {
+                await savePersonalRating(m, finalScores, comment);
+              }
+            };
+          }
+        }
+      });
+    }
+
+    function openAddMovieModal(targetType, targetValue) {
+      const titles = {
+        library: targetValue === "watched" ? "İzlenenlere Film Ekle" : "İzleneceklere Film Ekle",
+        club: "Kulübe Film Ekle",
+        favorite: "Favori 10'a Film Ekle"
+      };
+
+      pushModal({
+        type: "addMovie",
+        title: titles[targetType] || "Film Ekle",
+        html: `
+          <div class="space-y-3">
+            <input id="hf-modal-movie-search" type="text" placeholder="TMDB üzerinden film ara..."
+                   class="w-full rounded-2xl bg-[#14181c] border border-[#2c3440] focus:border-[#00e054] outline-none px-4 py-3 text-xs text-white" />
+            <div id="hf-modal-movie-results" class="space-y-2 min-h-[200px]">
+              <p class="text-xs text-[#9ab] text-center py-8">Eklemek istediğin filmin adını yaz.</p>
+            </div>
+          </div>
+        `,
+        onMount: () => {
+          const input = document.getElementById("hf-modal-movie-search");
+          const resultsEl = document.getElementById("hf-modal-movie-results");
+          if (!input || !resultsEl) return;
+          input.focus();
+
+          const doSearch = debounce(async (val) => {
+            const q = String(val || "").trim();
+            if (!q) {
+              resultsEl.innerHTML = `<p class="text-xs text-[#9ab] text-center py-8">Eklemek istediğin filmin adını yaz.</p>`;
+              return;
+            }
+            resultsEl.innerHTML = `<p class="text-xs text-[#9ab] text-center py-8">Aranıyor...</p>`;
+            try {
+              const movies = await searchTmdbMovies(q, "modal");
+              if (!movies.length) {
+                resultsEl.innerHTML = `<p class="text-xs text-[#9ab] text-center py-8">Sonuç bulunamadı.</p>`;
+                return;
+              }
+              resultsEl.innerHTML = movies.map(m => `
+                <div class="flex items-center gap-3 bg-[#14181c] border border-[#2c3440] rounded-2xl p-2.5">
+                  ${renderPoster(m, "w-11 h-16", "rounded-xl")}
+                  <div class="flex-1 min-w-0">
+                    <p class="text-xs font-extrabold text-white truncate">${escapeHtml(m.title)}</p>
+                    <p class="text-[11px] text-[#9ab]">${escapeHtml(m.year)} ${m.vote_average ? `· ★ ${m.vote_average}` : ""}</p>
+                  </div>
+                  <button type="button" onclick="handleModalAddMoviePick('${targetType}', '${targetValue}', ${m.id})"
+                          class="px-3 py-2 rounded-xl bg-[#00e054] hover:bg-[#00c84b] text-[#14181c] text-xs font-extrabold shrink-0 transition">
+                    + Ekle
+                  </button>
+                </div>
+              `).join("");
+            } catch (err) {
+              if (err.name !== "AbortError") {
+                resultsEl.innerHTML = `<p class="text-xs text-rose-400 text-center py-8">Arama başarısız oldu.</p>`;
+              }
+            }
+          }, 400);
+
+          input.oninput = (e) => doSearch(e.target.value);
+        }
+      });
+    }
+
+    async function handleModalAddMoviePick(targetType, targetValue, movieId) {
+      const m = state.movieCache[Number(movieId)];
+      if (!m) return;
+      if (targetType === "library") {
+        if (targetValue === "watched") {
+          popModal();
+          openRatingModal(m.id, null);
+        } else {
+          await addMovieToPersonalLibrary(m, "watchlist");
+          popModal();
+        }
+      } else if (targetType === "club") {
+        await addMovieToClubWatchlist(targetValue, m);
+        popModal();
+      } else if (targetType === "favorite") {
+        await addFavoriteMovie(m);
+        popModal();
+      }
+    }
+
+    function openCreateClubModal() {
+      let uploadedAvatar = "";
+      pushModal({
+        type: "createClub",
+        title: "Yeni Film Kulübü Oluştur",
+        html: `
+          <form id="hf-create-club-form" class="space-y-4">
+            <div class="flex items-center gap-3">
+              <img id="hf-new-club-avatar-preview" src="${escapeHtml(getClubAvatar({ name: "Yeni Kulüp" }))}"
+                   class="w-16 h-16 rounded-2xl object-cover border border-[#2c3440] bg-[#14181c]" />
+              <div class="flex-1 space-y-1.5">
+                <label class="inline-block px-3 py-1.5 rounded-xl bg-[#242c34] hover:bg-[#2c3440] text-xs font-bold text-white cursor-pointer">
+                  Fotoğraf Seç
+                  <input id="hf-new-club-file" type="file" accept="image/*" class="hidden" />
+                </label>
+                <input id="hf-new-club-avatar-url" type="url" placeholder="veya görsel URL yapıştır..."
+                       class="w-full rounded-xl bg-[#14181c] border border-[#2c3440] px-3 py-1.5 text-[11px] text-white outline-none focus:border-[#00e054]" />
+              </div>
+            </div>
+            <div class="space-y-1">
+              <label class="text-xs font-bold text-[#9ab]">Kulüp Adı</label>
+              <input id="hf-new-club-name" type="text" required maxlength="40" placeholder="Örn: Gece Yarısı Sinemacıları"
+                     class="w-full rounded-2xl bg-[#14181c] border border-[#2c3440] focus:border-[#00e054] outline-none px-3.5 py-2.5 text-xs text-white" />
+            </div>
+            <div class="space-y-1">
+              <label class="text-xs font-bold text-[#9ab]">Açıklama</label>
+              <textarea id="hf-new-club-desc" rows="3" maxlength="160" placeholder="Kulübün amacı ve film tarzı..."
+                        class="w-full rounded-2xl bg-[#14181c] border border-[#2c3440] focus:border-[#00e054] outline-none p-3 text-xs text-white resize-none"></textarea>
+            </div>
+            <button type="submit" class="w-full py-3 rounded-2xl bg-[#00e054] hover:bg-[#00c84b] text-[#14181c] text-xs font-black transition">
+              Kulübü Oluştur
+            </button>
+          </form>
+        `,
+        onMount: () => {
+          const fileEl = document.getElementById("hf-new-club-file");
+          const urlEl = document.getElementById("hf-new-club-avatar-url");
+          const preview = document.getElementById("hf-new-club-avatar-preview");
+          if (fileEl) {
+            fileEl.onchange = async (e) => {
+              const f = e.target.files?.[0];
+              if (!f) return;
+              try {
+                uploadedAvatar = await compressImageFile(f);
+                if (preview) preview.src = uploadedAvatar;
+                if (urlEl) urlEl.value = "";
+              } catch (_) {
+                showToast("Görsel işlenemedi.", "error");
+              }
+            };
+          }
+          if (urlEl) {
+            urlEl.oninput = (e) => {
+              uploadedAvatar = e.target.value.trim();
+              if (preview && uploadedAvatar) preview.src = uploadedAvatar;
+            };
+          }
+          const form = document.getElementById("hf-create-club-form");
+          if (form) {
+            form.onsubmit = async (e) => {
+              e.preventDefault();
+              const name = document.getElementById("hf-new-club-name")?.value || "";
+              const desc = document.getElementById("hf-new-club-desc")?.value || "";
+              await createClub(name, desc, uploadedAvatar);
+            };
+          }
+        }
+      });
+    }
+
+    function openEditClubModal(clubId) {
+      const club = state.clubs[clubId];
+      if (!club || !isClubFounder(club, state.currentUid)) {
+        showToast("Sadece kulüp kurucusu kulüp bilgilerini düzenleyebilir.", "warning");
+        return;
+      }
+      let currentAvatar = club.avatar || "";
+      pushModal({
+        type: "editClub",
+        clubId,
+        title: "Kulübü Düzenle",
+        html: `
+          <form id="hf-edit-club-form" class="space-y-4">
+            <div class="flex items-center gap-3">
+              <img id="hf-edit-club-preview" src="${escapeHtml(getClubAvatar(club))}"
+                   class="w-16 h-16 rounded-2xl object-cover border border-[#2c3440] bg-[#14181c]" />
+              <div class="flex-1 space-y-1.5">
+                <label class="inline-block px-3 py-1.5 rounded-xl bg-[#242c34] hover:bg-[#2c3440] text-xs font-bold text-white cursor-pointer">
+                  Fotoğraf Yükle
+                  <input id="hf-edit-club-file" type="file" accept="image/*" class="hidden" />
+                </label>
+                <input id="hf-edit-club-url" type="url" value="${escapeHtml(currentAvatar.startsWith("http") ? currentAvatar : "")}" placeholder="veya görsel URL..."
+                       class="w-full rounded-xl bg-[#14181c] border border-[#2c3440] px-3 py-1.5 text-[11px] text-white outline-none focus:border-[#00e054]" />
+              </div>
+            </div>
+            <div class="space-y-1">
+              <label class="text-xs font-bold text-[#9ab]">Kulüp Adı</label>
+              <input id="hf-edit-club-name" type="text" required maxlength="40" value="${escapeHtml(club.name)}"
+                     class="w-full rounded-2xl bg-[#14181c] border border-[#2c3440] focus:border-[#00e054] outline-none px-3.5 py-2.5 text-xs text-white" />
+            </div>
+            <div class="space-y-1">
+              <label class="text-xs font-bold text-[#9ab]">Açıklama</label>
+              <textarea id="hf-edit-club-desc" rows="3" maxlength="160"
+                        class="w-full rounded-2xl bg-[#14181c] border border-[#2c3440] focus:border-[#00e054] outline-none p-3 text-xs text-white resize-none">${escapeHtml(club.description || "")}</textarea>
+            </div>
+            <button type="submit" class="w-full py-3 rounded-2xl bg-[#00e054] hover:bg-[#00c84b] text-[#14181c] text-xs font-black transition">
+              Değişiklikleri Kaydet
+            </button>
+          </form>
+        `,
+        onMount: () => {
+          const fileEl = document.getElementById("hf-edit-club-file");
+          const urlEl = document.getElementById("hf-edit-club-url");
+          const preview = document.getElementById("hf-edit-club-preview");
+          if (fileEl) {
+            fileEl.onchange = async (e) => {
+              const f = e.target.files?.[0];
+              if (!f) return;
+              try {
+                currentAvatar = await compressImageFile(f);
+                if (preview) preview.src = currentAvatar;
+                if (urlEl) urlEl.value = "";
+              } catch (_) {
+                showToast("Görsel işlenemedi.", "error");
+              }
+            };
+          }
+          if (urlEl) {
+            urlEl.oninput = (e) => {
+              currentAvatar = e.target.value.trim();
+              if (preview && currentAvatar) preview.src = currentAvatar;
+            };
+          }
+          const form = document.getElementById("hf-edit-club-form");
+          if (form) {
+            form.onsubmit = async (e) => {
+              e.preventDefault();
+              const name = document.getElementById("hf-edit-club-name")?.value || "";
+              const desc = document.getElementById("hf-edit-club-desc")?.value || "";
+              await updateClubInfo(clubId, name, desc, currentAvatar);
+            };
+          }
+        }
+      });
+    }
+
+    function openClubProfileModal(clubId) {
+      const renderInviteCandidates = (queryStr = "") => {
+        const listEl = document.getElementById("hf-club-invite-list");
+        const club = state.clubs[clubId];
+        if (!listEl || !club || !isClubFounder(club, state.currentUid)) return;
+        const q = normalizeTr(queryStr);
+        const members = club.members || [];
+        const invited = getClubInvitedList(club);
+
+        const candidates = Object.values(state.users).filter(u => {
+          if (!u.uid || members.includes(u.uid)) return false;
+          if (!q) return true;
+          return normalizeTr(`${getUserDisplayName(u)} ${getUserHandle(u)}`).includes(q);
+        }).slice(0, 12);
+
+        if (!candidates.length) {
+          listEl.innerHTML = `<p class="text-[11px] text-[#9ab] text-center py-3">Davet edilecek kullanıcı bulunamadı.</p>`;
+          return;
+        }
+
+        listEl.innerHTML = candidates.map(u => {
+          const isInvited = invited.includes(u.uid);
+          return `
+            <div class="flex items-center justify-between gap-2 bg-[#14181c] border border-[#2c3440] rounded-xl p-2">
+              <button type="button" onclick="openUserProfileModal('${u.uid}')" class="flex items-center gap-2 min-w-0 text-left">
+                <img src="${escapeHtml(getUserAvatar(u))}" class="w-8 h-8 rounded-full object-cover bg-[#242c34]" />
+                <div class="min-w-0">
+                  <p class="text-xs font-bold text-white truncate">${escapeHtml(getUserDisplayName(u))}</p>
+                  <p class="text-[10px] text-[#9ab] truncate">@${escapeHtml(getUserHandle(u))}</p>
+                </div>
+              </button>
+              ${isInvited ? `
+                <button type="button" onclick="cancelClubInvite('${clubId}', '${u.uid}')"
+                        class="px-2.5 py-1.5 rounded-lg bg-[#242c34] hover:bg-rose-500/20 text-[#9ab] hover:text-rose-300 text-[10px] font-bold shrink-0 transition">
+                  Daveti İptal Et
+                </button>
+              ` : `
+                <button type="button" onclick="inviteUserToClub('${clubId}', '${u.uid}')"
+                        class="px-3 py-1.5 rounded-lg bg-[#00e054] hover:bg-[#00c84b] text-[#14181c] text-[10px] font-extrabold shrink-0 transition">
+                  + Davet Et
+                </button>
+              `}
+            </div>
+          `;
+        }).join("");
+      };
+
+      pushModal({
+        type: "clubProfile",
+        clubId,
+        title: "Kulüp Bilgileri",
+        renderBody: () => {
+          const club = state.clubs[clubId];
+          if (!club) return `<p class="text-xs text-[#9ab]">Kulüp bulunamadı.</p>`;
+          const founderUid = getClubFounderUid(club);
+          const amFounder = isClubFounder(club, state.currentUid);
+          const members = club.members || [];
+          const invited = getClubInvitedList(club);
+
+          return `
+            <div class="space-y-4">
+              <!-- Club Header -->
+              <div class="flex items-start gap-3.5 bg-[#14181c] border border-[#2c3440] rounded-2xl p-3.5">
+                <img src="${escapeHtml(getClubAvatar(club))}" class="w-16 h-16 rounded-2xl object-cover border border-[#00e054]/40 bg-[#242c34] shrink-0" />
+                <div class="flex-1 min-w-0 space-y-1">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <h4 class="text-base font-black text-white truncate">${escapeHtml(club.name)}</h4>
+                    ${amFounder ? `<span class="px-2 py-0.5 rounded-full bg-[#00e054]/15 border border-[#00e054]/40 text-[#00e054] text-[10px] font-extrabold">Kurucu</span>` : ""}
+                  </div>
+                  <p class="text-xs text-[#9ab] leading-relaxed">${escapeHtml(club.description || "Açıklama eklenmemiş.")}</p>
+                  <p class="text-[11px] text-[#9ab] font-semibold pt-0.5">${members.length} Üye</p>
+                </div>
+              </div>
+
+              ${amFounder ? `
+                <button type="button" onclick="openEditClubModal('${clubId}')"
+                        class="w-full py-2.5 rounded-xl bg-[#242c34] hover:bg-[#2c3440] border border-[#2c3440] text-white text-xs font-extrabold transition">
+                  Kulübü Düzenle
+                </button>
+              ` : `
+                <div class="bg-[#14181c] border border-[#2c3440] rounded-xl px-3.5 py-2.5 text-[11px] text-[#9ab]">
+                  Kulüp bilgilerini düzenleme, üye yönetimi ve film çıkarma yetkisi sadece kulüp kurucusuna aittir.
+                </div>
+              `}
+
+              <!-- Members List -->
+              <div class="space-y-2">
+                <p class="text-xs font-extrabold text-[#9ab] uppercase tracking-wider">Üyeler (${members.length})</p>
+                <div class="space-y-2">
+                  ${members.map(uId => {
+                    const u = state.users[uId];
+                    const isThisFounder = uId === founderUid;
+                    return `
+                      <div class="flex items-center justify-between gap-2 bg-[#14181c] border border-[#2c3440] rounded-xl p-2.5">
+                        <button type="button" onclick="openUserProfileModal('${uId}')" class="flex items-center gap-2.5 min-w-0 text-left">
+                          <img src="${escapeHtml(getUserAvatar(u))}" class="w-9 h-9 rounded-full object-cover border ${isThisFounder ? "border-[#00e054]" : "border-[#2c3440]"} bg-[#242c34]" />
+                          <div class="min-w-0">
+                            <div class="flex items-center gap-1.5">
+                              <p class="text-xs font-bold text-white truncate">${escapeHtml(getUserDisplayName(u))}</p>
+                              ${isThisFounder ? `<span class="px-1.5 py-0.5 rounded bg-[#00e054]/15 text-[#00e054] text-[9px] font-black">Kurucu</span>` : ""}
+                            </div>
+                            <p class="text-[10px] text-[#9ab] truncate">@${escapeHtml(getUserHandle(u))}</p>
+                          </div>
+                        </button>
+                        ${amFounder && !isThisFounder ? `
+                          <div class="flex items-center gap-1.5 shrink-0">
+                            <button type="button" onclick="confirmTransferClubOwnership('${clubId}', '${uId}')"
+                                    class="px-2.5 py-1.5 rounded-lg bg-[#242c34] hover:bg-[#00e054]/20 border border-[#2c3440] text-[10px] font-bold text-[#00e054] transition">
+                              Kurucu Yap
+                            </button>
+                            <button type="button" onclick="confirmKickClubMember('${clubId}', '${uId}')"
+                                    class="px-2.5 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-[10px] font-bold text-rose-400 transition">
+                              Çıkar
+                            </button>
+                          </div>
+                        ` : ""}
+                      </div>
+                    `;
+                  }).join("")}
+                </div>
+              </div>
+
+              <!-- Founder-Only Invite Section -->
+              ${amFounder ? `
+                <div class="space-y-2.5 pt-2 border-t border-[#2c3440]">
+                  <p class="text-xs font-extrabold text-[#9ab] uppercase tracking-wider">Üye Davet Et</p>
+                  ${invited.length > 0 ? `
+                    <div class="space-y-1.5">
+                      <p class="text-[10px] font-bold text-amber-400 uppercase">Bekleyen Davetler (${invited.length})</p>
+                      ${invited.map(uId => {
+                        const u = state.users[uId];
+                        return `
+                          <div class="flex items-center justify-between gap-2 bg-[#14181c] border border-amber-500/30 rounded-xl p-2">
+                            <div class="flex items-center gap-2 min-w-0">
+                              <img src="${escapeHtml(getUserAvatar(u))}" class="w-7 h-7 rounded-full object-cover" />
+                              <span class="text-xs font-bold text-white truncate">${escapeHtml(getUserDisplayName(u))}</span>
+                            </div>
+                            <button type="button" onclick="cancelClubInvite('${clubId}', '${uId}')"
+                                    class="px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-400 text-[10px] font-bold">
+                              İptal Et
+                            </button>
+                          </div>
+                        `;
+                      }).join("")}
+                    </div>
+                  ` : ""}
+                  <input id="hf-club-invite-search" type="text" placeholder="Kullanıcı adı veya isim ara..."
+                         class="w-full rounded-xl bg-[#14181c] border border-[#2c3440] focus:border-[#00e054] outline-none px-3 py-2 text-xs text-white" />
+                  <div id="hf-club-invite-list" class="space-y-1.5 max-h-48 overflow-y-auto"></div>
+                </div>
+              ` : ""}
+
+              <!-- Danger / Membership Zone -->
+              <div class="space-y-2 pt-3 border-t border-[#2c3440]">
+                ${amFounder ? `
+                  ${members.length > 1 ? `
+                    <p class="text-[11px] text-[#9ab] leading-relaxed">
+                      Kulüpten ayrılmak için kuruculuğu bir üyeye devredebilir veya kulübü silebilirsin.
+                    </p>
+                  ` : ""}
+                  <button type="button" onclick="confirmDeleteClub('${clubId}')"
+                          class="w-full py-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-400 text-xs font-extrabold transition">
+                    Kulübü Sil
+                  </button>
+                ` : `
+                  <button type="button" onclick="confirmLeaveClub('${clubId}')"
+                          class="w-full py-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/50 text-rose-400 text-xs font-extrabold transition">
+                    Kulüpten Ayrıl
+                  </button>
+                `}
+              </div>
+            </div>
+          `;
+        },
+        onMount: (preservedQuery = "") => {
+          const searchEl = document.getElementById("hf-club-invite-search");
+          if (searchEl) {
+            if (preservedQuery) searchEl.value = preservedQuery;
+            renderInviteCandidates(searchEl.value);
+            searchEl.oninput = (e) => renderInviteCandidates(e.target.value);
+          }
+        }
+      });
+    }
+
+    function openFriendsListModal() {
+      pushModal({
+        type: "friendsList",
+        title: "Arkadaşlarım",
+        renderBody: () => {
+          const friendUids = getAcceptedFriendUids();
+          if (!friendUids.length) {
+            return `
+              <div class="text-center py-8 space-y-2">
+                <p class="text-sm font-bold text-white">Henüz arkadaşın yok</p>
+                <p class="text-xs text-[#9ab]">Arama sekmesinden diğer kullanıcıları bulup arkadaşlık isteği gönderebilirsin.</p>
+              </div>
+            `;
+          }
+          return `
+            <div class="space-y-2">
+              ${friendUids.map(fUid => {
+                const u = state.users[fUid];
+                return `
+                  <div class="flex items-center justify-between gap-2 bg-[#14181c] border border-[#2c3440] rounded-2xl p-2.5">
+                    <button type="button" onclick="openUserProfileModal('${fUid}')" class="flex items-center gap-2.5 min-w-0 text-left flex-1">
+                      <img src="${escapeHtml(getUserAvatar(u))}" class="w-10 h-10 rounded-full object-cover border border-[#00e054]/40 bg-[#242c34]" />
+                      <div class="min-w-0">
+                        <p class="text-xs font-extrabold text-white truncate">${escapeHtml(getUserDisplayName(u))}</p>
+                        <p class="text-[11px] text-[#9ab] truncate">@${escapeHtml(getUserHandle(u))}</p>
+                      </div>
+                    </button>
+                    <button type="button" onclick="confirmRemoveFriend('${fUid}')"
+                            class="px-2.5 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 text-[10px] font-bold shrink-0">
+                      Çıkar
+                    </button>
+                  </div>
+                `;
+              }).join("")}
+            </div>
+          `;
+        }
+      });
+    }
+
+    async function openUserProfileModal(uid) {
+      if (!uid) return;
+      let loadedWatched = [];
+      let loadingLib = true;
+
+      const modalObj = {
+        type: "userProfile",
+        uid,
+        title: getUserDisplayName(state.users[uid]),
+        renderBody: () => {
+          const u = state.users[uid];
+          if (!u) return `<p class="text-xs text-[#9ab]">Kullanıcı bulunamadı.</p>`;
+          const rel = getFriendshipStatus(uid);
+          const favs = Array.isArray(u.favorites) ? u.favorites : [];
+
+          return `
+            <div class="space-y-4">
+              <div class="flex items-center gap-3.5 bg-[#14181c] border border-[#2c3440] rounded-2xl p-3.5">
+                <img src="${escapeHtml(getUserAvatar(u))}" class="w-16 h-16 rounded-full object-cover border-2 border-[#00e054] bg-[#242c34]" />
+                <div class="flex-1 min-w-0 space-y-1">
+                  <h4 class="text-base font-black text-white truncate">${escapeHtml(getUserDisplayName(u))}</h4>
+                  <p class="text-xs text-[#00e054] font-semibold">@${escapeHtml(getUserHandle(u))}</p>
+                  ${u.bio ? `<p class="text-xs text-[#9ab] line-clamp-2">${escapeHtml(u.bio)}</p>` : ""}
+                </div>
+              </div>
+
+              ${rel.status !== "self" ? `
+                <div class="flex gap-2">
+                  ${rel.status === "none" ? `
+                    <button type="button" onclick="sendFriendRequest('${uid}')"
+                            class="flex-1 py-2.5 rounded-xl bg-[#00e054] hover:bg-[#00c84b] text-[#14181c] text-xs font-extrabold">
+                      + Arkadaş Ekle
+                    </button>
+                  ` : rel.status === "outgoing" ? `
+                    <button type="button" disabled
+                            class="flex-1 py-2.5 rounded-xl bg-[#242c34] text-[#9ab] text-xs font-bold">
+                      İstek Gönderildi
+                    </button>
+                  ` : rel.status === "incoming" ? `
+                    <button type="button" onclick="respondFriendRequest('${rel.pairId}', true)"
+                            class="flex-1 py-2.5 rounded-xl bg-[#00e054] text-[#14181c] text-xs font-extrabold">
+                      İsteği Kabul Et
+                    </button>
+                    <button type="button" onclick="respondFriendRequest('${rel.pairId}', false)"
+                            class="px-4 py-2.5 rounded-xl bg-rose-500/15 text-rose-400 text-xs font-bold">
+                      Reddet
+                    </button>
+                  ` : `
+                    <button type="button" onclick="confirmRemoveFriend('${uid}')"
+                            class="flex-1 py-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-400 text-xs font-extrabold">
+                      Arkadaşlıktan Çıkar
+                    </button>
+                  `}
+                </div>
+              ` : ""}
+
+              ${favs.length > 0 ? `
+                <div class="space-y-2">
+                  <p class="text-xs font-extrabold text-[#9ab] uppercase">Favori 10 Vitrini (${favs.length})</p>
+                  <div class="grid grid-cols-5 gap-2">
+                    ${favs.map(m => `
+                      <div onclick="openMovieDetailModal(${m.id})" class="cursor-pointer rounded-xl overflow-hidden border border-white/10">
+                        ${renderPoster(m, "w-full aspect-[2/3]", "rounded-none")}
+                      </div>
+                    `).join("")}
+                  </div>
+                </div>
+              ` : ""}
+
+              <div class="space-y-2.5 pt-2 border-t border-[#2c3440]">
+                <div class="flex items-center justify-between gap-2">
+                  <p class="text-xs font-extrabold text-[#9ab] uppercase">İzlenenler (${loadedWatched.length})</p>
+                  ${renderViewToggle(`toggleProfileWatchedView('${uid}', 'list')`, `toggleProfileWatchedView('${uid}', 'grid')`)}
+                </div>
+                ${loadingLib ? `<p class="text-xs text-[#9ab] text-center py-4">Yükleniyor...</p>` :
+                  loadedWatched.length === 0 ? `<p class="text-xs text-[#9ab] text-center py-4">Henüz izlenen film yok.</p>` :
+                  ui.watchedView === "grid" ? `
+                    <div class="grid grid-cols-3 sm:grid-cols-4 gap-2.5">
+                      ${loadedWatched.map(r => {
+                        const m = r.movie || state.movieCache[r.movieId];
+                        if (!m) return "";
+                        const avg = r.average || calcScoresAvg(r.scores);
+                        return `
+                          <div onclick="openMovieDetailModal(${m.id})" class="cursor-pointer flex flex-col">
+                            <div class="relative rounded-xl overflow-hidden border border-white/10 bg-[#14181c]">
+                              ${renderPoster(m, "w-full aspect-[2/3]", "rounded-none")}
+                              ${avg ? `<span class="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-full bg-black/75 border border-[#00e054]/40 text-[#00e054] text-[10px] font-black">★ ${avg}</span>` : ""}
+                            </div>
+                            <p class="text-[11px] font-bold text-white line-clamp-1 mt-1">${escapeHtml(m.title)}</p>
+                          </div>
+                        `;
+                      }).join("")}
+                    </div>
+                  ` : `
+                    <div class="space-y-2">
+                      ${loadedWatched.map(r => {
+                        const m = r.movie || state.movieCache[r.movieId];
+                        if (!m) return "";
+                        return `
+                          <div onclick="openMovieDetailModal(${m.id})" class="bg-[#14181c] border border-[#2c3440] rounded-xl p-2.5 flex gap-2.5 cursor-pointer">
+                            ${renderPoster(m, "w-10 h-14", "rounded-lg")}
+                            <div class="flex-1 min-w-0">
+                              <div class="flex items-center justify-between gap-2">
+                                <p class="text-xs font-extrabold text-white truncate">${escapeHtml(m.title)}</p>
+                                <span class="px-1.5 py-0.5 rounded bg-[#00e054]/15 text-[#00e054] text-[10px] font-black shrink-0">★ ${r.average || calcScoresAvg(r.scores)}</span>
+                              </div>
+                              ${r.comment ? `<p class="text-[11px] text-[#d0d7de] mt-1 line-clamp-2 italic">"${escapeHtml(r.comment)}"</p>` : ""}
+                            </div>
+                          </div>
+                        `;
+                      }).join("")}
+                    </div>
+                  `
+                }
+              </div>
+            </div>
+          `;
+        }
+      };
+
+      pushModal(modalObj);
+
+      try {
+        const snap = await getDocs(collection(db, "users", uid, "library"));
+        const list = [];
+        snap.forEach(d => {
+          const data = d.data();
+          if (data.status === "watched") {
+            list.push(data);
+            if (data.movie) state.movieCache[Number(data.movieId)] = { ...(state.movieCache[Number(data.movieId)] || {}), ...data.movie };
+          }
+        });
+        loadedWatched = list.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+      } catch (err) {
+        console.warn("Profil kütüphanesi alınamadı:", err);
+      } finally {
+        loadingLib = false;
+        const top = ui.modalStack[ui.modalStack.length - 1];
+        if (top === modalObj) {
+          renderModalRoot();
+        }
+      }
+    }
+
+    function openEditProfileModal() {
+      const me = getMe();
+      let currentAvatar = me.avatar || "";
+      pushModal({
+        type: "editProfile",
+        title: "Profili Düzenle",
+        html: `
+          <form id="hf-edit-profile-form" class="space-y-4">
+            <div class="flex items-center gap-3">
+              <img id="hf-edit-prof-preview" src="${escapeHtml(getUserAvatar(me))}"
+                   class="w-16 h-16 rounded-full object-cover border-2 border-[#00e054] bg-[#14181c]" />
+              <div class="flex-1 space-y-1.5">
+                <label class="inline-block px-3 py-1.5 rounded-xl bg-[#242c34] hover:bg-[#2c3440] text-xs font-bold text-white cursor-pointer">
+                  Fotoğraf Yükle
+                  <input id="hf-edit-prof-file" type="file" accept="image/*" class="hidden" />
+                </label>
+                <input id="hf-edit-prof-url" type="url" value="${escapeHtml(currentAvatar.startsWith("http") ? currentAvatar : "")}" placeholder="veya görsel URL..."
+                       class="w-full rounded-xl bg-[#14181c] border border-[#2c3440] px-3 py-1.5 text-[11px] text-white outline-none focus:border-[#00e054]" />
+              </div>
+            </div>
+            <div class="space-y-1">
+              <label class="text-xs font-bold text-[#9ab]">Ad / Takma Ad</label>
+              <input id="hf-edit-prof-name" type="text" required maxlength="32" value="${escapeHtml(getUserDisplayName(me))}"
+                     class="w-full rounded-2xl bg-[#14181c] border border-[#2c3440] focus:border-[#00e054] outline-none px-3.5 py-2.5 text-xs text-white" />
+            </div>
+            <div class="space-y-1">
+              <label class="text-xs font-bold text-[#9ab]">Kullanıcı Adı (@)</label>
+              <input id="hf-edit-prof-username" type="text" required maxlength="20" value="${escapeHtml(getUserHandle(me))}"
+                     class="w-full rounded-2xl bg-[#14181c] border border-[#2c3440] focus:border-[#00e054] outline-none px-3.5 py-2.5 text-xs text-white" />
+            </div>
+            <div class="space-y-1">
+              <label class="text-xs font-bold text-[#9ab]">Biyografi</label>
+              <textarea id="hf-edit-prof-bio" rows="3" maxlength="140"
+                        class="w-full rounded-2xl bg-[#14181c] border border-[#2c3440] focus:border-[#00e054] outline-none p-3 text-xs text-white resize-none">${escapeHtml(me.bio || "")}</textarea>
+            </div>
+            <button type="submit" class="w-full py-3 rounded-2xl bg-[#00e054] hover:bg-[#00c84b] text-[#14181c] text-xs font-black transition">
+              Kaydet
+            </button>
+          </form>
+        `,
+        onMount: () => {
+          const fileEl = document.getElementById("hf-edit-prof-file");
+          const urlEl = document.getElementById("hf-edit-prof-url");
+          const preview = document.getElementById("hf-edit-prof-preview");
+          if (fileEl) {
+            fileEl.onchange = async (e) => {
+              const f = e.target.files?.[0];
+              if (!f) return;
+              try {
+                currentAvatar = await compressImageFile(f);
+                if (preview) preview.src = currentAvatar;
+                if (urlEl) urlEl.value = "";
+              } catch (_) {
+                showToast("Görsel işlenemedi.", "error");
+              }
+            };
+          }
+          if (urlEl) {
+            urlEl.oninput = (e) => {
+              currentAvatar = e.target.value.trim();
+              if (preview && currentAvatar) preview.src = currentAvatar;
+            };
+          }
+          const form = document.getElementById("hf-edit-profile-form");
+          if (form) {
+            form.onsubmit = async (e) => {
+              e.preventDefault();
+              await saveProfileEdits(
+                document.getElementById("hf-edit-prof-name")?.value,
+                document.getElementById("hf-edit-prof-username")?.value,
+                document.getElementById("hf-edit-prof-bio")?.value,
+                currentAvatar
+              );
+            };
+          }
+        }
+      });
+    }
+
+    /* =========================================================================
+       14. EKRAN RENDER FONKSİYONLARI
+    ========================================================================= */
+    function switchTab(tab) {
+      ui.activeTab = tab;
+      render();
+    }
+
+    function renderFriendBubblesInline(friendData) {
+      if (!friendData || !friendData.items.length) return "";
+      return `
+        <div class="mt-2 pt-2 border-t border-[#2c3440]/80 flex items-center justify-between gap-2" onclick="event.stopPropagation()">
+          <div class="flex items-center -space-x-1.5">
+            ${friendData.items.slice(0, 4).map(x => `
+              <img src="${escapeHtml(getUserAvatar(x.user))}" title="${escapeHtml(getUserDisplayName(x.user))} (★ ${x.avg})"
+                   onclick="openUserProfileModal('${x.user.uid}')"
+                   class="w-6 h-6 rounded-full border-2 border-[#1c2228] object-cover cursor-pointer bg-[#242c34]" />
+            `).join("")}
+            ${friendData.items.length > 4 ? `<span class="w-6 h-6 rounded-full bg-[#242c34] border-2 border-[#1c2228] text-[9px] font-bold flex items-center justify-center">+${friendData.items.length - 4}</span>` : ""}
+          </div>
+          <div class="text-[10px] text-[#9ab] truncate">
+            <span class="text-amber-400 font-extrabold">★ ${friendData.overall}</span>
+            · ${RATING_CATEGORIES.map(c => `${c.short[0]}:${friendData.catAvgs[c.key] || "-"}`).join(" ")}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAuthScreen() {
+      const isReg = ui.authTab === "register";
+      return `
+        <div class="min-h-screen flex flex-col items-center justify-center p-5 bg-[#14181c]">
+          <div class="w-full max-w-sm space-y-6 hf-fade">
+            <div class="text-center space-y-2">
+              <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-[#00e054] text-[#14181c] font-black text-xl shadow-lg shadow-[#00e054]/20">
+                HF
+              </div>
+              <h1 class="text-2xl font-black tracking-tight text-white">Hadi <span class="text-[#00e054]">Film</span></h1>
+              <p class="text-xs text-[#9ab] leading-relaxed">Arkadaşlarınla film kulüpleri kur, izleme sırası oluştur ve 5 kategoride birlikte puanla.</p>
+            </div>
+
+            <div class="bg-[#1c2228] border border-[#2c3440] rounded-3xl p-5 space-y-4 shadow-2xl">
+              <div class="grid grid-cols-2 bg-[#14181c] p-1 rounded-2xl border border-[#2c3440]">
+                <button type="button" onclick="ui.authTab='login'; ui.authError=''; render();"
+                        class="py-2 rounded-xl text-xs font-extrabold transition ${!isReg ? "bg-[#00e054] text-[#14181c]" : "text-[#9ab]"}">
+                  Giriş Yap
+                </button>
+                <button type="button" onclick="ui.authTab='register'; ui.authError=''; render();"
+                        class="py-2 rounded-xl text-xs font-extrabold transition ${isReg ? "bg-[#00e054] text-[#14181c]" : "text-[#9ab]"}">
+                  Kayıt Ol
+                </button>
+              </div>
+
+              ${ui.authError ? `<div class="p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-300 text-xs font-semibold">${escapeHtml(ui.authError)}</div>` : ""}
+              ${ui.authInfo ? `<div class="p-3 rounded-xl bg-[#00e054]/15 border border-[#00e054]/40 text-[#00e054] text-xs font-semibold">${escapeHtml(ui.authInfo)}</div>` : ""}
+
+              <form onsubmit="handleEmailAuthSubmit(event)" class="space-y-3">
+                ${isReg ? `
+                  <input id="hf-auth-name" type="text" required placeholder="Ad / Takma Ad"
+                         class="w-full rounded-xl bg-[#14181c] border border-[#2c3440] focus:border-[#00e054] outline-none px-3.5 py-2.5 text-xs text-white" />
+                  <input id="hf-auth-username" type="text" placeholder="Kullanıcı Adı (opsiyonel)"
+                         class="w-full rounded-xl bg-[#14181c] border border-[#2c3440] focus:border-[#00e054] outline-none px-3.5 py-2.5 text-xs text-white" />
+                ` : ""}
+                <input id="hf-auth-email" type="email" required placeholder="E-posta adresin"
+                       class="w-full rounded-xl bg-[#14181c] border border-[#2c3440] focus:border-[#00e054] outline-none px-3.5 py-2.5 text-xs text-white" />
+                <div class="relative">
+                  <input id="hf-auth-pass" type="${ui.showPass ? "text" : "password"}" required placeholder="Şifre"
+                         class="w-full rounded-xl bg-[#14181c] border border-[#2c3440] focus:border-[#00e054] outline-none px-3.5 py-2.5 pr-12 text-xs text-white" />
+                  <button type="button" onclick="ui.showPass=!ui.showPass; render();"
+                          class="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold text-[#9ab] hover:text-white">
+                    ${ui.showPass ? "Gizle" : "Göster"}
+                  </button>
+                </div>
+
+                ${!isReg ? `
+                  <div class="text-right">
+                    <button type="button" onclick="handlePasswordReset()" class="text-[11px] font-semibold text-[#9ab] hover:text-[#00e054]">
+                      Şifremi unuttum
+                    </button>
+                  </div>
+                ` : ""}
+
+                <button type="submit" ${ui.authLoading ? "disabled" : ""}
+                        class="w-full py-3 rounded-xl bg-[#00e054] hover:bg-[#00c84b] text-[#14181c] text-xs font-black transition disabled:opacity-50">
+                  ${ui.authLoading ? "Lütfen bekle..." : (isReg ? "Hesap Oluştur" : "Giriş Yap")}
+                </button>
+              </form>
+
+              <div class="relative flex items-center py-1">
+                <div class="flex-grow border-t border-[#2c3440]"></div>
+                <span class="px-3 text-[10px] font-bold text-[#9ab] uppercase">veya</span>
+                <div class="flex-grow border-t border-[#2c3440]"></div>
+              </div>
+
+              <button type="button" onclick="handleGoogleSignIn()" ${ui.authLoading ? "disabled" : ""}
+                      class="w-full py-2.5 rounded-xl bg-[#242c34] hover:bg-[#2c3440] border border-[#2c3440] text-white text-xs font-bold flex items-center justify-center gap-2 transition">
+                <svg class="w-4 h-4" viewBox="0 0 24 24"><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/><path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.86-3c-1.01.68-2.3 1.09-3.42 1.09-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/></svg>
+                Google ile Giriş Yap
+              </button>
+            </div>
+            <p class="text-[10px] text-center text-[#9ab]/70">Hadi Film · Firebase Auth &amp; Firestore + TMDB</p>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderLibraryTab() {
+      const all = Object.values(state.myLibrary);
+      const watched = all.filter(x => x.status === "watched").sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+      const watchlist = all.filter(x => x.status === "watchlist").sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
+      const isWatched = ui.librarySubTab === "watched";
+      const list = isWatched ? watched : watchlist;
+
+      return `
+        <div class="space-y-4">
+          <div class="grid grid-cols-2 bg-[#1c2228] p-1 rounded-2xl border border-[#2c3440]">
+            <button type="button" onclick="ui.librarySubTab='watched'; render();"
+                    class="py-2 rounded-xl text-xs font-extrabold transition ${isWatched ? "bg-[#00e054] text-[#14181c]" : "text-[#9ab]"}">
+              İzlenenler (${watched.length})
+            </button>
+            <button type="button" onclick="ui.librarySubTab='watchlist'; render();"
+                    class="py-2 rounded-xl text-xs font-extrabold transition ${!isWatched ? "bg-[#00e054] text-[#14181c]" : "text-[#9ab]"}">
+              İzlenecekler (${watchlist.length})
+            </button>
+          </div>
+
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-sm font-extrabold text-white">${isWatched ? "İzlediğim Filmler" : "İzleme Listem"}</h2>
+            <div class="flex items-center gap-2">
+              ${isWatched ? renderViewToggle("setWatchedView('list')", "setWatchedView('grid')") : ""}
+              <button type="button" onclick="openAddMovieModal('library', '${ui.librarySubTab}')"
+                      class="px-3.5 py-2 rounded-xl bg-[#00e054] hover:bg-[#00c84b] text-[#14181c] text-xs font-extrabold transition">
+                + Film Ekle
+              </button>
+            </div>
+          </div>
+
+          ${list.length === 0 ? `
+            <div class="bg-[#1c2228] border border-[#2c3440] rounded-2xl p-8 text-center space-y-2">
+              <p class="text-sm font-bold text-white">Bu liste henüz boş</p>
+              <p class="text-xs text-[#9ab]">"+ Film Ekle" butonuna basarak TMDB üzerinden film ekleyebilirsin.</p>
+            </div>
+          ` : isWatched && ui.watchedView === "grid" ? `
+            <div class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2.5">
+              ${list.map(item => {
+                const m = item.movie || state.movieCache[item.movieId];
+                if (!m) return "";
+                const avg = item.average || calcScoresAvg(item.scores);
+                const friendData = getFriendsRatingsForMovie(m.id);
+                return `
+                  <div onclick="openMovieDetailModal(${m.id})"
+                       class="group cursor-pointer flex flex-col transition-transform duration-150 hover:scale-[1.02] active:scale-[0.98]">
+                    <div class="relative rounded-xl overflow-hidden border border-white/10 bg-[#1c2228] shadow-md">
+                      ${renderPoster(m, "w-full aspect-[2/3]", "rounded-none")}
+                      ${avg ? `<span class="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-full bg-black/75 border border-[#00e054]/40 text-[#00e054] text-[10px] font-black">★ ${avg}</span>` : ""}
+                      ${friendData ? `
+                        <div class="absolute top-1.5 left-1.5 flex items-center -space-x-1.5" onclick="event.stopPropagation()">
+                          ${friendData.items.slice(0, 3).map(x => `
+                            <img src="${escapeHtml(getUserAvatar(x.user))}" onclick="openUserProfileModal('${x.user.uid}')"
+                                 class="w-4 h-4 rounded-full border border-[#00e054] object-cover bg-[#242c34]" />
+                          `).join("")}
+                        </div>
+                      ` : ""}
+                      <button type="button"
+                              onclick="event.stopPropagation(); confirmRemoveMovieFromPersonalLibrary(${m.id})"
+                              title="Listeden çıkar"
+                              class="absolute bottom-1.5 right-1.5 z-10 w-6 h-6 rounded-full bg-black/75 hover:bg-rose-600 border border-rose-500/40 text-rose-400 hover:text-white flex items-center justify-center text-[10px] font-black backdrop-blur-sm transition">
+                        ✕
+                      </button>
+                    </div>
+                    <div class="pt-1.5 px-0.5">
+                      <p class="text-[11px] font-bold text-white line-clamp-1">${escapeHtml(m.title)}</p>
+                      <p class="text-[10px] text-[#9ab]">${escapeHtml(m.year)}</p>
+                    </div>
+                  </div>
+                `;
+              }).join("")}
+            </div>
+          ` : `
+            <div class="space-y-3">
+              ${list.map(item => {
+                const m = item.movie || state.movieCache[item.movieId];
+                if (!m) return "";
+                const avg = item.average || calcScoresAvg(item.scores);
+                const friendData = getFriendsRatingsForMovie(m.id);
+                return `
+                  <div onclick="openMovieDetailModal(${m.id})" class="bg-[#1c2228] border border-[#2c3440] hover:border-[#3a4554] rounded-2xl p-3 cursor-pointer transition">
+                    <div class="flex gap-3">
+                      ${renderPoster(m, "w-16 h-24", "rounded-xl")}
+                      <div class="flex-1 min-w-0 flex flex-col justify-between">
+                        <div>
+                          <div class="flex items-start justify-between gap-2">
+                            <h3 class="text-sm font-extrabold text-white line-clamp-1">${escapeHtml(m.title)}</h3>
+                            ${isWatched && avg ? `<span class="px-2 py-0.5 rounded-lg bg-[#00e054]/15 text-[#00e054] text-xs font-black shrink-0">★ ${avg}</span>` : ""}
+                          </div>
+                          <p class="text-[11px] text-[#9ab]">${escapeHtml(m.year)}</p>
+                          ${isWatched && item.comment ? `<p class="text-[11px] text-[#d0d7de] mt-1 line-clamp-2 italic">"${escapeHtml(item.comment)}"</p>` : ""}
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2 pt-2" onclick="event.stopPropagation()">
+                          <button type="button" onclick="openRatingModal(${m.id}, null)"
+                                  class="px-3 py-1.5 rounded-xl bg-[#00e054] hover:bg-[#00c84b] text-[#14181c] text-[11px] font-extrabold transition">
+                            ${isWatched ? "Puanı Düzenle" : "İzledim & Puanla"}
+                          </button>
+                          <button type="button" onclick="confirmRemoveMovieFromPersonalLibrary(${m.id})"
+                                  class="px-2.5 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-400 text-[11px] font-bold transition">
+                            Kaldır
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                    ${renderFriendBubblesInline(friendData)}
+                  </div>
+                `;
+              }).join("")}
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function renderClubsTab() {
+      if (ui.activeClubId && state.clubs[ui.activeClubId]) {
+        return renderSingleClubView(state.clubs[ui.activeClubId]);
+      }
+
+      const myClubs = getMyClubs();
+      const invites = getIncomingClubInvites();
+
+      return `
+        <div class="space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-base font-black text-white">Kulüplerim</h2>
+            <button type="button" onclick="openCreateClubModal()"
+                    class="px-3.5 py-2 rounded-xl bg-[#00e054] hover:bg-[#00c84b] text-[#14181c] text-xs font-extrabold transition">
+              + Kulüp Kur
+            </button>
+          </div>
+
+          ${invites.length > 0 ? `
+            <div class="space-y-2">
+              <p class="text-xs font-extrabold text-amber-400 uppercase tracking-wider">Gelen Kulüp Davetleri (${invites.length})</p>
+              ${invites.map(c => `
+                <div class="bg-[#1c2228] border border-amber-500/40 rounded-2xl p-3 flex items-center justify-between gap-3">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <img src="${escapeHtml(getClubAvatar(c))}" class="w-11 h-11 rounded-xl object-cover bg-[#242c34]" />
+                    <div class="min-w-0">
+                      <p class="text-sm font-extrabold text-white truncate">${escapeHtml(c.name)}</p>
+                      <p class="text-[11px] text-[#9ab]">${(c.members || []).length} Üye</p>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" onclick="respondClubInvite('${c.id}', true)"
+                            class="px-3 py-1.5 rounded-xl bg-[#00e054] text-[#14181c] text-xs font-extrabold">Kabul</button>
+                    <button type="button" onclick="respondClubInvite('${c.id}', false)"
+                            class="px-2.5 py-1.5 rounded-xl bg-[#242c34] text-[#9ab] text-xs font-bold">Red</button>
+                  </div>
+                </div>
+              `).join("")}
+            </div>
+          ` : ""}
+
+          ${myClubs.length === 0 ? `
+            <div class="bg-[#1c2228] border border-[#2c3440] rounded-2xl p-8 text-center space-y-2">
+              <p class="text-sm font-bold text-white">Henüz bir film kulübüne üye değilsin</p>
+              <p class="text-xs text-[#9ab]">Yeni bir kulüp kurup arkadaşlarını davet edebilirsin.</p>
+            </div>
+          ` : `
+            <div class="space-y-3">
+              ${myClubs.map(c => {
+                const amFounder = isClubFounder(c, state.currentUid);
+                return `
+                  <div onclick="ui.activeClubId='${c.id}'; ui.clubSubTab='watchlist'; render();"
+                       class="bg-[#1c2228] border border-[#2c3440] hover:border-[#00e054]/50 rounded-2xl p-3.5 flex items-center gap-3.5 cursor-pointer transition">
+                    <img src="${escapeHtml(getClubAvatar(c))}" class="w-14 h-14 rounded-2xl object-cover border border-[#2c3440] bg-[#242c34] shrink-0" />
+                    <div class="flex-1 min-w-0">
+                      <div class="flex items-center gap-2">
+                        <h3 class="text-sm font-extrabold text-white truncate">${escapeHtml(c.name)}</h3>
+                        ${amFounder ? `<span class="px-1.5 py-0.5 rounded bg-[#00e054]/15 text-[#00e054] text-[9px] font-black shrink-0">Kurucu</span>` : ""}
+                      </div>
+                      <p class="text-xs text-[#9ab] line-clamp-1 mt-0.5">${escapeHtml(c.description || "")}</p>
+                      <p class="text-[11px] text-[#9ab] mt-1 font-semibold">
+                        ${(c.members || []).length} Üye · ${(c.watchlist || []).length} İzlenecek · ${(c.watched || []).length} İzlenen
+                      </p>
+                    </div>
+                    <span class="text-[#9ab] font-bold">›</span>
+                  </div>
+                `;
+              }).join("")}
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function renderSingleClubView(club) {
+      const isWatchlist = ui.clubSubTab === "watchlist";
+      const listKey = isWatchlist ? "watchlist" : "watched";
+      const items = isWatchlist ? (club.watchlist || []) : (club.watched || []);
+      const members = club.members || [];
+      const amFounder = isClubFounder(club, state.currentUid);
+
+      return `
+        <div class="space-y-4">
+          <!-- Fixed Thin Club Bar -->
+          <div class="sticky top-14 z-30 -mx-4 -mt-4 px-4 py-2.5 bg-[#1c2228]/95 backdrop-blur-md border-b border-[#2c3440] flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <button type="button" onclick="ui.activeClubId=null; render();"
+                      class="w-8 h-8 rounded-xl bg-[#242c34] hover:bg-[#2c3440] flex items-center justify-center text-white text-sm font-bold shrink-0">
+                ←
+              </button>
+              <button type="button" onclick="openClubProfileModal('${club.id}')" class="flex items-center gap-2.5 min-w-0 text-left group">
+                <img src="${escapeHtml(getClubAvatar(club))}" class="w-9 h-9 rounded-xl object-cover border border-[#00e054]/50 bg-[#242c34] shrink-0" />
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <p class="text-xs font-extrabold text-white group-hover:text-[#00e054] truncate transition">${escapeHtml(club.name)}</p>
+                    ${amFounder ? `<span class="px-1.5 py-0.5 rounded bg-[#00e054]/15 text-[#00e054] text-[9px] font-black shrink-0">Kurucu</span>` : ""}
+                  </div>
+                  <p class="text-[10px] text-[#9ab]">${members.length} Üye · Kulüp bilgileri için dokun</p>
+                </div>
+              </button>
+            </div>
+            <button type="button" onclick="openClubProfileModal('${club.id}')"
+                    class="px-2.5 py-1.5 rounded-xl bg-[#242c34] hover:bg-[#2c3440] text-[11px] font-bold text-[#9ab] hover:text-white shrink-0">
+              Bilgi
+            </button>
+          </div>
+
+          <!-- Club Sub-tabs -->
+          <div class="grid grid-cols-2 bg-[#1c2228] p-1 rounded-2xl border border-[#2c3440]">
+            <button type="button" onclick="ui.clubSubTab='watchlist'; render();"
+                    class="py-2 rounded-xl text-xs font-extrabold transition ${isWatchlist ? "bg-[#00e054] text-[#14181c]" : "text-[#9ab]"}">
+              İzlenecekler (${(club.watchlist || []).length})
+            </button>
+            <button type="button" onclick="ui.clubSubTab='watched'; render();"
+                    class="py-2 rounded-xl text-xs font-extrabold transition ${!isWatchlist ? "bg-[#00e054] text-[#14181c]" : "text-[#9ab]"}">
+              İzlenenler (${(club.watched || []).length})
+            </button>
+          </div>
+
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-sm font-extrabold text-white">${isWatchlist ? "Kulüp İzleme Sırası" : "Birlikte İzlenenler"}</h2>
+            ${isWatchlist
+              ? `<button type="button" onclick="openAddMovieModal('club', '${club.id}')" class="px-3.5 py-2 rounded-xl bg-[#00e054] hover:bg-[#00c84b] text-[#14181c] text-xs font-extrabold">+ Kulübe Film Ekle</button>`
+              : renderViewToggle("setWatchedView('list')", "setWatchedView('grid')")
+            }
+          </div>
+
+          ${items.length === 0 ? `
+            <div class="bg-[#1c2228] border border-[#2c3440] rounded-2xl p-8 text-center space-y-2">
+              <p class="text-sm font-bold text-white">Bu listede henüz film yok</p>
+              <p class="text-xs text-[#9ab]">${isWatchlist ? "Kulüp sırasına yeni bir film ekleyebilirsin." : "Tüm üyeler bir filmi puanladığında otomatik olarak buraya taşınır."}</p>
+            </div>
+          ` : !isWatchlist && ui.watchedView === "grid" ? `
+            <div class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2.5">
+              ${items.map(item => {
+                const m = item.movie || state.movieCache[item.movieId];
+                if (!m) return "";
+                const adder = state.users[item.addedBy];
+                const stats = calcClubItemStats(item);
+                return `
+                  <div onclick="openMovieDetailModal(${m.id}, '${club.id}')"
+                       class="group cursor-pointer flex flex-col transition-transform duration-150 hover:scale-[1.02]">
+                    <div class="relative rounded-xl overflow-hidden border border-white/10 bg-[#1c2228] shadow-md">
+                      ${renderPoster(m, "w-full aspect-[2/3]", "rounded-none")}
+                      ${stats?.overall ? `<span class="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-full bg-black/75 border border-[#00e054]/40 text-[#00e054] text-[10px] font-black">★ ${stats.overall}</span>` : ""}
+                      ${adder ? `<img src="${escapeHtml(getUserAvatar(adder))}" title="Ekleyen: ${escapeHtml(getUserDisplayName(adder))}" onclick="event.stopPropagation(); openUserProfileModal('${adder.uid}')" class="w-5 h-5 rounded-full border border-[#00e054] object-cover absolute top-1.5 left-1.5" />` : ""}
+                      ${amFounder ? `
+                        <button type="button"
+                                onclick="event.stopPropagation(); confirmRemoveMovieFromClub('${club.id}', 'watched', ${m.id})"
+                                title="Kulüp listesinden çıkar"
+                                class="absolute bottom-1.5 right-1.5 z-10 w-6 h-6 rounded-full bg-black/75 hover:bg-rose-600 border border-rose-500/40 text-rose-400 hover:text-white flex items-center justify-center text-[10px] font-black backdrop-blur-sm transition">
+                          ✕
+                        </button>
+                      ` : ""}
+                    </div>
+                    <div class="pt-1.5 px-0.5">
+                      <p class="text-[11px] font-bold text-white line-clamp-1">${escapeHtml(m.title)}</p>
+                      <p class="text-[10px] text-[#9ab]">${escapeHtml(m.year)} · ${stats ? stats.count : 0}/${members.length}</p>
+                    </div>
+                  </div>
+                `;
+              }).join("")}
+            </div>
+          ` : `
+            <div class="space-y-3">
+              ${items.map((item, idx) => {
+                const m = item.movie || state.movieCache[item.movieId];
+                if (!m) return "";
+                const adder = state.users[item.addedBy];
+                const stats = calcClubItemStats(item);
+                const ratedCount = members.filter(uId => Boolean(item.ratings && item.ratings[uId])).length;
+                const iRated = Boolean(item.ratings && item.ratings[state.currentUid]);
+
+                return `
+                  <div ${isWatchlist ? `draggable="true" ondragstart="handleClubDragStart(event, ${idx})" ondragover="handleClubDragOver(event)" ondrop="handleClubDrop(event, '${club.id}', ${idx})" ondragend="handleClubDragEnd(event)"` : ""}
+                       onclick="openMovieDetailModal(${m.id}, '${club.id}')"
+                       class="bg-[#1c2228] border border-[#2c3440] hover:border-[#3a4554] rounded-2xl p-3 cursor-pointer transition">
+                    <div class="flex gap-3">
+                      <div class="relative shrink-0">
+                        ${renderPoster(m, "w-16 h-24", "rounded-xl")}
+                        ${adder ? `
+                          <img src="${escapeHtml(getUserAvatar(adder))}" title="Ekleyen: ${escapeHtml(getUserDisplayName(adder))}"
+                               onclick="event.stopPropagation(); openUserProfileModal('${adder.uid}')"
+                               class="w-6 h-6 rounded-full border-2 border-[#00e054] object-cover absolute -bottom-1.5 -right-1.5 bg-[#242c34] shadow" />
+                        ` : ""}
+                      </div>
+                      <div class="flex-1 min-w-0 flex flex-col justify-between">
+                        <div>
+                          <div class="flex items-start justify-between gap-2">
+                            <h3 class="text-sm font-extrabold text-white line-clamp-1">${isWatchlist ? `<span class="text-[#00e054] mr-1">#${idx + 1}</span>` : ""}${escapeHtml(m.title)}</h3>
+                            ${stats?.overall ? `<span class="px-2 py-0.5 rounded-lg bg-[#00e054]/15 text-[#00e054] text-xs font-black shrink-0">★ ${stats.overall}</span>` : ""}
+                          </div>
+                          <p class="text-[11px] text-[#9ab] mt-0.5">
+                            ${escapeHtml(m.year)} · <span class="${ratedCount === members.length ? "text-[#00e054] font-bold" : "text-amber-400 font-semibold"}">${ratedCount}/${members.length} puanladı</span>
+                          </p>
+                        </div>
+
+                        <div class="flex flex-wrap items-center justify-between gap-2 pt-2" onclick="event.stopPropagation()">
+                          <div class="flex items-center gap-1.5">
+                            <button type="button" onclick="openRatingModal(${m.id}, '${club.id}')"
+                                    class="px-3 py-1.5 rounded-xl ${iRated ? "bg-[#242c34] text-[#00e054] border border-[#00e054]/40" : "bg-[#00e054] text-[#14181c]"} text-[11px] font-extrabold transition">
+                              ${iRated ? "Puanımı Düzenle" : "İzledim & Puanla"}
+                            </button>
+                            ${amFounder ? `
+                              <button type="button" onclick="confirmRemoveMovieFromClub('${club.id}', '${listKey}', ${m.id})"
+                                      title="Kulüp listesinden çıkar"
+                                      class="px-2.5 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-400 text-[11px] font-bold transition">
+                                Sil
+                              </button>
+                            ` : ""}
+                          </div>
+
+                          ${isWatchlist ? `
+                            <div class="flex items-center gap-1">
+                              <button type="button" onclick="reorderClubWatchlist('${club.id}', ${idx}, ${idx - 1})" ${idx === 0 ? "disabled" : ""}
+                                      class="w-7 h-7 rounded-lg bg-[#242c34] hover:bg-[#2c3440] text-white text-[10px] font-bold disabled:opacity-30">▲</button>
+                              <button type="button" onclick="reorderClubWatchlist('${club.id}', ${idx}, ${idx + 1})" ${idx === items.length - 1 ? "disabled" : ""}
+                                      class="w-7 h-7 rounded-lg bg-[#242c34] hover:bg-[#2c3440] text-white text-[10px] font-bold disabled:opacity-30">▼</button>
+                            </div>
+                          ` : ""}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                `;
+              }).join("")}
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function handleClubDragStart(e, idx) {
+      dragSourceIndex = idx;
+      e.currentTarget.classList.add("hf-dragging");
+      e.dataTransfer.effectAllowed = "move";
+    }
+    function handleClubDragOver(e) {
+      e.preventDefault();
+      e.currentTarget.classList.add("hf-drag-over");
+    }
+    function handleClubDrop(e, clubId, targetIdx) {
+      e.preventDefault();
+      e.currentTarget.classList.remove("hf-drag-over");
+      if (dragSourceIndex !== null && dragSourceIndex !== targetIdx) {
+        reorderClubWatchlist(clubId, dragSourceIndex, targetIdx);
+      }
+      dragSourceIndex = null;
+    }
+    function handleClubDragEnd(e) {
+      e.currentTarget.classList.remove("hf-dragging");
+      document.querySelectorAll(".hf-drag-over").forEach(el => el.classList.remove("hf-drag-over"));
+    }
+
+    function switchSearchSubTab(sub) {
+      ui.searchSubTab = sub;
+      render();
+      if (sub === "movies" && ui.searchQuery.trim()) {
+        triggerMainTmdbSearch(ui.searchQuery);
+      }
+    }
+
+    function renderSearchTab() {
+      const sub = ui.searchSubTab;
+      const placeholders = {
+        movies: "TMDB üzerinde film ara...",
+        users: "Kullanıcı adı veya isim ara...",
+        clubs: "Film kulübü ara..."
+      };
+      return `
+        <div class="space-y-4">
+          <div class="grid grid-cols-3 bg-[#1c2228] p-1 rounded-2xl border border-[#2c3440]">
+            <button type="button" onclick="switchSearchSubTab('movies')"
+                    class="py-2 rounded-xl text-xs font-extrabold transition ${sub === "movies" ? "bg-[#00e054] text-[#14181c]" : "text-[#9ab]"}">Filmler</button>
+            <button type="button" onclick="switchSearchSubTab('users')"
+                    class="py-2 rounded-xl text-xs font-extrabold transition ${sub === "users" ? "bg-[#00e054] text-[#14181c]" : "text-[#9ab]"}">Profiller</button>
+            <button type="button" onclick="switchSearchSubTab('clubs')"
+                    class="py-2 rounded-xl text-xs font-extrabold transition ${sub === "clubs" ? "bg-[#00e054] text-[#14181c]" : "text-[#9ab]"}">Kulüpler</button>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <input id="hf-main-search-input" type="text" value="${escapeHtml(ui.searchQuery)}" placeholder="${placeholders[sub]}"
+                   oninput="handleMainSearchInput(this.value)"
+                   class="flex-1 rounded-2xl bg-[#1c2228] border border-[#2c3440] focus:border-[#00e054] outline-none px-4 py-3 text-xs text-white" />
+            ${sub === "users" ? `
+              <button type="button" onclick="refreshUsersManually()" title="Kullanıcıları Yenile"
+                      class="w-11 h-11 rounded-2xl bg-[#1c2228] hover:bg-[#242c34] border border-[#2c3440] text-white font-bold flex items-center justify-center shrink-0">
+                ↻
+              </button>
+            ` : ""}
+          </div>
+
+          <div id="hf-search-results-area">
+            ${buildSearchResultsHtml()}
+          </div>
+        </div>
+      `;
+    }
+
+    function handleMainSearchInput(val) {
+      ui.searchQuery = val;
+      if (ui.searchSubTab === "movies") {
+        triggerMainTmdbSearch(val);
+      } else {
+        renderSearchResultsArea();
+      }
+    }
+
+    async function refreshUsersManually() {
+      try {
+        const snap = await getDocs(collection(db, "users"));
+        const map = {};
+        snap.forEach(d => { map[d.id] = { uid: d.id, ...d.data() }; });
+        state.users = map;
+        showToast("Kullanıcı listesi güncellendi.", "info");
+        renderSearchResultsArea();
+      } catch (err) {
+        handleFirestoreError(err, "Kullanıcı yenileme");
+      }
+    }
+
+    function renderSearchResultsArea() {
+      const area = document.getElementById("hf-search-results-area");
+      if (area) area.innerHTML = buildSearchResultsHtml();
+    }
+
+    function buildSearchResultsHtml() {
+      const sub = ui.searchSubTab;
+      const q = normalizeTr(ui.searchQuery);
+
+      if (sub === "movies") {
+        if (state.tmdbSearching) {
+          return `<p class="text-xs text-[#9ab] text-center py-8">TMDB aranıyor...</p>`;
+        }
+        if (!ui.searchQuery.trim()) {
+          return `<div class="bg-[#1c2228] border border-[#2c3440] rounded-2xl p-8 text-center text-xs text-[#9ab]">Aramak istediğin filmin adını yazmaya başla.</div>`;
+        }
+        if (!state.tmdbSearchResults.length) {
+          return `<div class="bg-[#1c2228] border border-[#2c3440] rounded-2xl p-8 text-center text-xs text-[#9ab]">Film bulunamadı.</div>`;
+        }
+        return `
+          <div class="space-y-2.5">
+            ${state.tmdbSearchResults.map(m => {
+              const friendData = getFriendsRatingsForMovie(m.id);
+              return `
+                <div onclick="openMovieDetailModal(${m.id})" class="bg-[#1c2228] border border-[#2c3440] hover:border-[#3a4554] rounded-2xl p-3 cursor-pointer transition">
+                  <div class="flex gap-3">
+                    ${renderPoster(m, "w-14 h-20", "rounded-xl")}
+                    <div class="flex-1 min-w-0">
+                      <h4 class="text-sm font-extrabold text-white line-clamp-1">${escapeHtml(m.title)}</h4>
+                      <p class="text-[11px] text-[#9ab]">${escapeHtml(m.year)} ${m.vote_average ? `· TMDB ★ ${m.vote_average}` : ""}</p>
+                      ${m.overview ? `<p class="text-[11px] text-[#9ab] line-clamp-2 mt-1">${escapeHtml(m.overview)}</p>` : ""}
+                    </div>
+                  </div>
+                  ${renderFriendBubblesInline(friendData)}
+                </div>
+              `;
+            }).join("")}
+          </div>
+        `;
+      }
+
+      if (sub === "users") {
+        const users = Object.values(state.users).filter(u => {
+          if (!u.uid || u.uid === state.currentUid) return false;
+          if (!q) return true;
+          return normalizeTr(`${getUserDisplayName(u)} ${getUserHandle(u)}`).includes(q);
+        });
+        if (!users.length) {
+          return `<div class="bg-[#1c2228] border border-[#2c3440] rounded-2xl p-8 text-center text-xs text-[#9ab]">Kayıtlı başka kullanıcı bulunamadı.</div>`;
+        }
+        return `
+          <div class="space-y-2.5">
+            <p class="text-[11px] font-bold text-[#9ab] uppercase">Kayıtlı Kullanıcılar (${users.length})</p>
+            ${users.map(u => {
+              const rel = getFriendshipStatus(u.uid);
+              return `
+                <div class="bg-[#1c2228] border border-[#2c3440] rounded-2xl p-3 flex items-center justify-between gap-3">
+                  <button type="button" onclick="openUserProfileModal('${u.uid}')" class="flex items-center gap-3 min-w-0 text-left flex-1">
+                    <img src="${escapeHtml(getUserAvatar(u))}" class="w-11 h-11 rounded-full object-cover border border-[#2c3440] bg-[#242c34]" />
+                    <div class="min-w-0">
+                      <p class="text-sm font-extrabold text-white truncate">${escapeHtml(getUserDisplayName(u))}</p>
+                      <p class="text-[11px] text-[#9ab] truncate">@${escapeHtml(getUserHandle(u))}</p>
+                    </div>
+                  </button>
+                  <div class="shrink-0">
+                    ${rel.status === "none" ? `
+                      <button type="button" onclick="sendFriendRequest('${u.uid}')" class="px-3 py-1.5 rounded-xl bg-[#00e054] text-[#14181c] text-xs font-extrabold">+ Ekle</button>
+                    ` : rel.status === "outgoing" ? `
+                      <span class="px-3 py-1.5 rounded-xl bg-[#242c34] text-[#9ab] text-[11px] font-bold">Bekliyor</span>
+                    ` : rel.status === "incoming" ? `
+                      <button type="button" onclick="respondFriendRequest('${rel.pairId}', true)" class="px-3 py-1.5 rounded-xl bg-[#00e054] text-[#14181c] text-xs font-extrabold">Kabul Et</button>
+                    ` : `
+                      <span class="px-3 py-1.5 rounded-xl bg-[#00e054]/15 text-[#00e054] text-[11px] font-extrabold">Arkadaş</span>
+                    `}
+                  </div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+        `;
+      }
+
+      const clubs = Object.values(state.clubs).filter(c => {
+        if (!q) return true;
+        return normalizeTr(`${c.name} ${c.description || ""}`).includes(q);
+      });
+      if (!clubs.length) {
+        return `<div class="bg-[#1c2228] border border-[#2c3440] rounded-2xl p-8 text-center text-xs text-[#9ab]">Kulüp bulunamadı.</div>`;
+      }
+      return `
+        <div class="space-y-2.5">
+          ${clubs.map(c => {
+            const isMember = (c.members || []).includes(state.currentUid);
+            return `
+              <div class="bg-[#1c2228] border border-[#2c3440] rounded-2xl p-3 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                  <img src="${escapeHtml(getClubAvatar(c))}" class="w-11 h-11 rounded-xl object-cover bg-[#242c34]" />
+                  <div class="min-w-0">
+                    <p class="text-sm font-extrabold text-white truncate">${escapeHtml(c.name)}</p>
+                    <p class="text-[11px] text-[#9ab] truncate">${(c.members || []).length} Üye · ${escapeHtml(c.description || "")}</p>
+                  </div>
+                </div>
+                ${isMember ? `
+                  <button type="button" onclick="ui.activeTab='clubs'; ui.activeClubId='${c.id}'; render();"
+                          class="px-3 py-1.5 rounded-xl bg-[#00e054]/15 text-[#00e054] text-xs font-extrabold shrink-0">Aç</button>
+                ` : `<span class="text-[10px] text-[#9ab] font-bold shrink-0">Davetle</span>`}
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `;
+    }
+
+    function renderProfileTab() {
+      const me = getMe();
+      const allLib = Object.values(state.myLibrary);
+      const watchedCount = allLib.filter(x => x.status === "watched").length;
+      const watchlistCount = allLib.filter(x => x.status === "watchlist").length;
+      const friendCount = getAcceptedFriendUids().length;
+      const favs = Array.isArray(me.favorites) ? me.favorites : [];
+      const incomingFriends = getIncomingFriendRequests();
+      const incomingClubs = getIncomingClubInvites();
+
+      return `
+        <div class="space-y-5">
+          <!-- Profile Header Card -->
+          <div class="bg-[#1c2228] border border-[#2c3440] rounded-3xl p-4 space-y-4">
+            <div class="flex items-center gap-3.5">
+              <img src="${escapeHtml(getUserAvatar(me))}" class="w-16 h-16 rounded-full object-cover border-2 border-[#00e054] bg-[#242c34] shrink-0" />
+              <div class="flex-1 min-w-0">
+                <h2 class="text-lg font-black text-white truncate">${escapeHtml(getUserDisplayName(me))}</h2>
+                <p class="text-xs text-[#00e054] font-semibold">@${escapeHtml(getUserHandle(me))}</p>
+                ${me.bio ? `<p class="text-xs text-[#9ab] mt-1 line-clamp-2">${escapeHtml(me.bio)}</p>` : ""}
+              </div>
+            </div>
+
+            <!-- 3-Stat Strip -->
+            <div class="grid grid-cols-3 gap-2">
+              <div onclick="ui.activeTab='library'; ui.librarySubTab='watched'; render();"
+                   class="bg-[#14181c] border border-[#2c3440] rounded-2xl p-2.5 text-center cursor-pointer hover:border-[#00e054]/40 transition">
+                <p class="text-lg font-black text-white">${watchedCount}</p>
+                <p class="text-[10px] text-[#9ab] font-bold uppercase">İzlenen</p>
+              </div>
+              <div onclick="ui.activeTab='library'; ui.librarySubTab='watchlist'; render();"
+                   class="bg-[#14181c] border border-[#2c3440] rounded-2xl p-2.5 text-center cursor-pointer hover:border-[#00e054]/40 transition">
+                <p class="text-lg font-black text-white">${watchlistCount}</p>
+                <p class="text-[10px] text-[#9ab] font-bold uppercase">İzlenecek</p>
+              </div>
+              <div onclick="openFriendsListModal()"
+                   class="bg-[#14181c] border border-[#2c3440] rounded-2xl p-2.5 text-center cursor-pointer hover:border-[#00e054]/40 transition">
+                <p class="text-lg font-black text-[#00e054]">${friendCount}</p>
+                <p class="text-[10px] text-[#9ab] font-bold uppercase">Arkadaşlar</p>
+              </div>
+            </div>
+
+            <div class="flex gap-2">
+              <button type="button" onclick="openEditProfileModal()"
+                      class="flex-1 py-2.5 rounded-xl bg-[#242c34] hover:bg-[#2c3440] border border-[#2c3440] text-white text-xs font-extrabold transition">
+                Profili Düzenle
+              </button>
+              <button type="button" onclick="logoutUser()"
+                      class="px-4 py-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-400 text-xs font-extrabold transition">
+                Çıkış Yap
+              </button>
+            </div>
+          </div>
+
+          <!-- Incoming Notifications -->
+          ${(incomingFriends.length > 0 || incomingClubs.length > 0) ? `
+            <div class="space-y-2.5">
+              <h3 class="text-xs font-extrabold text-amber-400 uppercase tracking-wider">Bildirimler (${incomingFriends.length + incomingClubs.length})</h3>
+              ${incomingFriends.map(f => {
+                const u = state.users[f.requesterUid];
+                return `
+                  <div class="bg-[#1c2228] border border-amber-500/40 rounded-2xl p-3 flex items-center justify-between gap-2">
+                    <button type="button" onclick="openUserProfileModal('${f.requesterUid}')" class="flex items-center gap-2.5 min-w-0 text-left">
+                      <img src="${escapeHtml(getUserAvatar(u))}" class="w-9 h-9 rounded-full object-cover" />
+                      <div class="min-w-0">
+                        <p class="text-xs font-extrabold text-white truncate">${escapeHtml(getUserDisplayName(u))}</p>
+                        <p class="text-[10px] text-[#9ab]">Arkadaşlık isteği gönderdi</p>
+                      </div>
+                    </button>
+                    <div class="flex gap-1.5 shrink-0">
+                      <button type="button" onclick="respondFriendRequest('${f.id}', true)" class="px-2.5 py-1.5 rounded-xl bg-[#00e054] text-[#14181c] text-[11px] font-extrabold">Kabul</button>
+                      <button type="button" onclick="respondFriendRequest('${f.id}', false)" class="px-2.5 py-1.5 rounded-xl bg-[#242c34] text-[#9ab] text-[11px] font-bold">Red</button>
+                    </div>
+                  </div>
+                `;
+              }).join("")}
+
+              ${incomingClubs.map(c => `
+                <div class="bg-[#1c2228] border border-[#00e054]/40 rounded-2xl p-3 flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <img src="${escapeHtml(getClubAvatar(c))}" class="w-9 h-9 rounded-xl object-cover" />
+                    <div class="min-w-0">
+                      <p class="text-xs font-extrabold text-white truncate">${escapeHtml(c.name)}</p>
+                      <p class="text-[10px] text-[#9ab]">Kulüp daveti</p>
+                    </div>
+                  </div>
+                  <div class="flex gap-1.5 shrink-0">
+                    <button type="button" onclick="respondClubInvite('${c.id}', true)" class="px-2.5 py-1.5 rounded-xl bg-[#00e054] text-[#14181c] text-[11px] font-extrabold">Katıl</button>
+                    <button type="button" onclick="respondClubInvite('${c.id}', false)" class="px-2.5 py-1.5 rounded-xl bg-[#242c34] text-[#9ab] text-[11px] font-bold">Red</button>
+                  </div>
+                </div>
+              `).join("")}
+            </div>
+          ` : ""}
+
+          <!-- Favori 10 Film Showcase -->
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-extrabold text-white">Favori 10 Film Vitrini (${favs.length}/10)</h3>
+              ${favs.length < 10 ? `
+                <button type="button" onclick="openAddMovieModal('favorite', 'fav')"
+                        class="px-3 py-1.5 rounded-xl bg-[#00e054] text-[#14181c] text-[11px] font-extrabold">
+                  + Ekle
+                </button>
+              ` : ""}
+            </div>
+
+            ${favs.length === 0 ? `
+              <div class="bg-[#1c2228] border border-[#2c3440] rounded-2xl p-6 text-center text-xs text-[#9ab]">
+                Henüz favori film eklemedin. En sevdiğin 10 filmi vitrinine ekle!
+              </div>
+            ` : `
+              <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                ${favs.map((m, idx) => `
+                  <div class="bg-[#1c2228] border border-[#2c3440] rounded-2xl overflow-hidden flex flex-col">
+                    <div onclick="openMovieDetailModal(${m.id})" class="relative cursor-pointer">
+                      ${renderPoster(m, "w-full aspect-[2/3]", "rounded-none")}
+                      <span class="absolute top-1.5 left-1.5 w-5 h-5 rounded-full bg-black/80 text-[#00e054] text-[10px] font-black flex items-center justify-center">${idx + 1}</span>
+                    </div>
+                    <div class="p-2 flex items-center justify-between gap-1">
+                      <div class="flex gap-1">
+                        <button type="button" onclick="moveFavoriteMovie(${idx}, -1)" ${idx === 0 ? "disabled" : ""} class="px-1.5 py-0.5 rounded bg-[#242c34] text-[10px] disabled:opacity-30">◀</button>
+                        <button type="button" onclick="moveFavoriteMovie(${idx}, 1)" ${idx === favs.length - 1 ? "disabled" : ""} class="px-1.5 py-0.5 rounded bg-[#242c34] text-[10px] disabled:opacity-30">▶</button>
+                      </div>
+                      <button type="button" onclick="removeFavoriteMovie(${m.id})" class="text-rose-400 text-[10px] font-bold px-1">✕</button>
+                    </div>
+                  </div>
+                `).join("")}
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    function render() {
+      const root = document.getElementById("hf-app");
+      if (!root) return;
+
+      if (ui.mode === "loading") {
+        root.innerHTML = `
+          <div class="min-h-screen flex flex-col items-center justify-center gap-3">
+            <div class="w-12 h-12 rounded-2xl bg-[#00e054] text-[#14181c] font-black text-lg flex items-center justify-center animate-pulse">HF</div>
+            <p class="text-xs font-bold text-[#9ab]">Hadi Film bağlanıyor...</p>
+          </div>
+        `;
+        return;
+      }
+
+      if (ui.mode === "auth") {
+        root.innerHTML = renderAuthScreen();
+        return;
+      }
+
+      const notifCount = getTotalNotificationCount();
+      let mainContent = "";
+      if (ui.activeTab === "library") mainContent = renderLibraryTab();
+      else if (ui.activeTab === "clubs") mainContent = renderClubsTab();
+      else if (ui.activeTab === "search") mainContent = renderSearchTab();
+      else mainContent = renderProfileTab();
+
+      root.innerHTML = `
+        <!-- Top Header -->
+        <header class="sticky top-0 z-40 h-14 bg-[#14181c]/95 backdrop-blur-md border-b border-[#2c3440] px-4 flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <div class="w-8 h-8 rounded-xl bg-[#00e054] text-[#14181c] font-black text-xs flex items-center justify-center shadow">HF</div>
+            <span class="text-sm font-black tracking-tight text-white">Hadi <span class="text-[#00e054]">Film</span></span>
+          </div>
+          <span class="px-2.5 py-1 rounded-full bg-[#00e054]/10 border border-[#00e054]/30 text-[#00e054] text-[10px] font-extrabold">
+            Canlı · Bulut
+          </span>
+        </header>
+
+        <!-- Main Container -->
+        <main class="flex-1 w-full max-w-2xl mx-auto px-4 pt-4 pb-safe-nav">
+          ${mainContent}
+        </main>
+
+        <!-- Bottom Mobile Navigation -->
+        <nav class="fixed bottom-0 inset-x-0 z-40 bg-[#1c2228]/95 backdrop-blur-md border-t border-[#2c3440] bottom-nav-safe">
+          <div class="max-w-2xl mx-auto grid grid-cols-4 h-16">
+            ${[
+              { id: "library", label: "Kütüphanem", icon: `<path stroke-linecap="round" stroke-linejoin="round" d="M7 4v16M17 4v16M3 8h4m10 0h4M3 12h18M3 16h4m10 0h4M4 20h16a1 1 0 001-1V5a1 1 0 00-1-1H4a1 1 0 00-1 1v14a1 1 0 001 1z" />` },
+              { id: "clubs", label: "Kulüplerim", icon: `<path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />` },
+              { id: "search", label: "Arama", icon: `<path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />` },
+              { id: "profile", label: "Profil", badge: notifCount, icon: `<path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />` }
+            ].map(t => {
+              const active = ui.activeTab === t.id;
+              return `
+                <button type="button" onclick="switchTab('${t.id}')"
+                        class="relative flex flex-col items-center justify-center gap-1 transition ${active ? "text-[#00e054]" : "text-[#9ab] hover:text-white"}">
+                  <div class="relative">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">${t.icon}</svg>
+                    ${t.badge > 0 ? `<span class="absolute -top-1.5 -right-2 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-black flex items-center justify-center">${t.badge}</span>` : ""}
+                  </div>
+                  <span class="text-[10px] font-bold">${t.label}</span>
+                </button>
+              `;
+            }).join("")}
+          </div>
+        </nav>
+      `;
+
+      if (ui.modalStack.length > 0) {
+        const top = ui.modalStack[ui.modalStack.length - 1];
+        if (typeof top.renderBody === "function") {
+          renderModalRoot();
+        }
+      }
+    }
+
+    /* =========================================================================
+       15. GLOBAL WINDOW BAĞLANTILARI
+    ========================================================================= */
+    Object.assign(window, {
+      state, ui, render, switchTab, switchSearchSubTab, setWatchedView, toggleProfileWatchedView,
+      handleEmailAuthSubmit, handleGoogleSignIn, handlePasswordReset, logoutUser,
+      openMovieDetailModal, openRatingModal, openAddMovieModal, handleModalAddMoviePick,
+      addMovieToPersonalLibrary, removeMovieFromPersonalLibrary, confirmRemoveMovieFromPersonalLibrary,
+      openCreateClubModal, openClubProfileModal, openEditClubModal,
+      inviteUserToClub, cancelClubInvite, respondClubInvite,
+      confirmKickClubMember, confirmTransferClubOwnership, confirmDeleteClub, confirmLeaveClub,
+      confirmRemoveMovieFromClub,
+      reorderClubWatchlist, handleClubDragStart, handleClubDragOver, handleClubDrop, handleClubDragEnd,
+      handleMainSearchInput, refreshUsersManually,
+      openFriendsListModal, openUserProfileModal, openEditProfileModal,
+      sendFriendRequest, respondFriendRequest, confirmRemoveFriend,
+      removeFavoriteMovie, moveFavoriteMovie,
+      popModal, closeAllModals, closeConfirmModal, executeConfirmModal
+    });
+  </script>
+</body>
+</html>
